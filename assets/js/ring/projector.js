@@ -1,6 +1,9 @@
 // The DM's client publishes the players' view: after any change in the DM room it projects the live scene
 // (model.js project) and writes the difference to the table room. Moving one creature takes the fast path (just that
 // item); anything else re-projects everything. Images the live scene or slideshow needs get a public copy first.
+// It runs right after the change that asks for it (straight off the bus, in a message-channel task: not held for the
+// next frame, and not slowed down like timers in a background tab); only a full projection asked for by a burst of
+// remote changes (a relay's snapshot, a restore) waits a moment to take them together.
 // It also applies players' requests that need the DM's state (moving a prop the DM marked movable).
 import { world } from './world.js';
 import { project, diffProjection, publicItem, projectItemMedia, initiativeEntry, makeMediaRef, oneLayer, K, keyTail } from './model.js';
@@ -8,42 +11,48 @@ import { publishMedia } from './media.js';
 import { toast } from '../core/ui.js';
 
 let unsub = null;
-let unsubMsg = null;
 let timer = 0;
+let soon = false;
 let full = true;
+let relays = 0;
 const items = new Set();
+const tick = new MessageChannel();
+tick.port1.onmessage = () => { soon = false; run(); };
 
 export function startProjector() {
   stopProjector();
-  unsub = world.on((p) => {
-    let any = false;
-    for (const k of p.dm) {
-      if (k.startsWith('folder.') || k === 'recent') continue; // the map library: nothing players see
-      any = true;
-      if (k.startsWith('item.')) items.add(keyTail(k));
+  unsub = world.bus.on((ev) => {
+    if (ev.type === 'obj') {
+      if (ev.room !== 'dm' || ev.key.startsWith('folder.') || ev.key === 'recent') return; // the map library: nothing players see
+      if (ev.key.startsWith('item.')) items.add(keyTail(ev.key));
       else full = true;
-    }
-    if (p.structural) full = true; // a room joined or a relay came back (not a redraw of this screen)
-    if (any || p.structural) schedule();
+      schedule(!ev.local);
+    } else if (ev.type === 'room' || (ev.type === 'status' && ev.online !== relays)) { // a room joined, a relay came or went
+      if (ev.type === 'status') relays = ev.online;
+      full = true;
+      schedule(true);
+    } else if (ev.type === 'msg' && ev.room === 'table' && ev.channel === 'req') handleRequest(ev);
   });
-  unsubMsg = world.bus.on((ev) => { if (ev.type === 'msg' && ev.room === 'table' && ev.channel === 'req') handleRequest(ev); });
   full = true;
-  schedule();
+  schedule(false);
 }
 
 export function stopProjector() {
   unsub?.(); unsub = null;
-  unsubMsg?.(); unsubMsg = null;
   clearTimeout(timer); timer = 0;
 }
 
-function schedule() { if (!timer) timer = setTimeout(run, 25); }
+function schedule(remote) {
+  if (full && remote) { if (!timer) timer = setTimeout(run, 40); return; }
+  if (!soon) { soon = true; tick.port2.postMessage(0); }
+}
 
 function apply(changes) {
   for (const [k, v] of changes) world.bus.put('table', k, v);
 }
 
 function run() {
+  clearTimeout(timer);
   timer = 0;
   if (!world.dm) return;
   const dm = new Map(world.bus.entries('dm'));
@@ -80,11 +89,11 @@ function run() {
       const cur = world.t(k);
       if (v == null) { if (cur != null) changes.push([k, null]); } else if (JSON.stringify(cur) !== JSON.stringify(v)) changes.push([k, v]);
     }
-    if (it?.media && it.scene === live && !get(K.media(it.media))?.pub) publishMedia(it.media).catch((e) => console.warn(e));
+    if (p && it.media && !get(K.media(it.media))?.pub) publishMedia(it.media).catch((e) => console.warn(e)); // only art players see
   }
   items.clear();
   apply(changes);
-  if (full) schedule(); // an initiative line came, went or moved: the full projection re-ranks the list
+  if (full) schedule(false); // an initiative line came, went or moved: the full projection re-ranks the list
 }
 
 /** Give the live scene's map, its items' art and the shown slides a public copy. */

@@ -429,6 +429,7 @@ export function publicItem(item, { fogShapes = [], fogOn = true } = {}) {
     rot: item.rot || 0, z: item.z || 0, name: item.alias || item.name || '', img: item.img || null,
     movable: !!item.movable, light: item.light || null,
   };
+  if (item.flip) out.flip = true;
   if (item.kind === 'creature') {
     out.disp = item.disp || 'enemy';
     out.conditions = item.conditions || [];

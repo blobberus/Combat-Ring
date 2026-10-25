@@ -83,7 +83,7 @@ function pcTokens(sceneId, role) {
     const health = !hs || show === 'private' ? null : show === 'numbers' ? { ...hs, text: hpText(p.hp) } : hs;
     out.push({
       key: viewKey('table', k), kind: 'pc', charId, x: opt?.x ?? pos.x, y: opt?.y ?? pos.y, w: sizeCells(p.size), h: sizeCells(p.size),
-      name: p.name, label: p.name, owner: p.owner, img: p.img, accent: p.accent, mine, missing: p.missing,
+      name: p.name, label: p.name, owner: p.owner, img: p.img, flip: p.flip, accent: p.accent, mine, missing: p.missing,
       canDrag: role === 'dm' || (mine && !!unlocked[charId]), locked: !unlocked[charId], selected: ui.selected.has(viewKey('table', k)), turn: turn === `pc-${charId}`,
       dragFrom: ui.dragFrom?.key === viewKey('table', k) ? ui.dragFrom : null,
       conditions: p.conditions, health, profile: p, z: 1000,
@@ -196,7 +196,7 @@ function publicTokens(get, list, sceneId, role) {
     }
     const opt = ui.optimistic.get(k);
     const base = {
-      key: vk, kind: it.kind, x: opt?.x ?? it.x, y: opt?.y ?? it.y, w: it.w, h: it.h, rot: it.rot, z: it.z || 0, name: it.name, label: it.name,
+      key: vk, kind: it.kind, x: opt?.x ?? it.x, y: opt?.y ?? it.y, w: it.w, h: it.h, rot: it.rot, flip: !!it.flip, z: it.z || 0, name: it.name, label: it.name,
       selected: ui.selected.has(vk), light: it.light, data: it, id,
     };
     if (it.kind === 'creature') {
@@ -299,7 +299,7 @@ function buildDm() {
       continue;
     }
     const base = {
-      key: vk, kind: it.kind, id, x: it.x, y: it.y, w: it.w || 1, h: it.h || it.w || 1, rot: it.rot || 0, z: it.z || 0,
+      key: vk, kind: it.kind, id, x: it.x, y: it.y, w: it.w || 1, h: it.h || it.w || 1, rot: it.rot || 0, flip: !!it.flip, z: it.z || 0,
       name: it.name, label: it.alias && it.alias !== it.name ? `${it.name} (${it.alias})` : it.name, hidden: !!it.hidden,
       fogged: scene.fogOn && underFog(it.x, it.y), selected, canDrag: !it.locked, light: it.light, data: it,
     };

@@ -99,6 +99,7 @@
 <symbol id="i-polygon" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8.5l7-5 7.5 5.5-2.5 10.5H7.5z"/></g><g fill="currentColor"><circle cx="5" cy="8.5" r="1.6"/><circle cx="12" cy="3.5" r="1.6"/><circle cx="19.5" cy="9" r="1.6"/><circle cx="17" cy="19.5" r="1.6"/><circle cx="7.5" cy="19.5" r="1.6"/></g></symbol>
 <symbol id="i-square" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4.5" width="15" height="15" rx="1" stroke-dasharray="3.2 2.4"/></g></symbol>
 <symbol id="i-fit" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15"/></g></symbol>
+<symbol id="i-flip" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v17" stroke-dasharray="2.2 2.4"/><path d="M9 7L3.5 17.5H9z"/><path d="M15 7l5.5 10.5H15z" fill="currentColor"/></g></symbol>
 
 <symbol id="i-emblem" viewBox="0 0 48 48">
   <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">

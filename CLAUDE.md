@@ -64,7 +64,11 @@ the SW sheets), `library.js` (the DM's map library: folders, pins, recent, the S
   (`/Combat-Ring/` and `/Stone-Wardens/` under one server root).
 - **Live:** `core/bus.js` over two public MQTT brokers; rooms `table` (key from token) and `dm` (key from DM data
   key). Everything on the board is a bus object; see docs/live-model.md for keys. Writes go through `world.put`
-  (`actions.js` for app logic). The DM's `projector.js` publishes what players may see (`model.project`).
+  (`actions.js` for app logic). The DM's `projector.js` publishes what players may see (`model.project`); it listens
+  to the bus itself and runs in a message-channel task right after a change (not on the next frame: that cost
+  ~150 ms per edit with the DM's tab in the background). Relays: shiftr.io (443), HiveMQ, EMQX (`config.json`); public
+  brokers change policy without notice (HiveMQ refused logins and EMQX's 8084 was blocked on the DM's network in
+  Oct 2026), so re-check them with `tools/test_live.mjs` when live updates feel slow.
 - **Backups:** DM client commits `dm/state.bin` (sealed) + `table.json` at most every 3 min (`persist.js`); restored
   on DM login / when brokers are empty. Images: `media.js` (DM's sealed until shown; references carry blob shas).
 - Sandbox: `?sandbox` = IndexedDB repo + BroadcastChannel bus + sample party and atlas (`sandbox-seed.js`).
@@ -74,7 +78,10 @@ the SW sheets), `library.js` (the DM's map library: folders, pins, recent, the S
 - Panels: `{id, title, icon, dm?, relevant(changes), render(el, ctx), headExtra?, wide?}`; they re-render on world
   changes except while a text field inside has focus (`typingIn`); a committed field blurs itself. `wide()` true opens
   the pane out over the board (`.rg-panel.is-wide`, negative margin: the stage keeps its size).
-- The token menu never takes focus on open (keyboard stays on the board).
+- The token menu never takes focus on open (keyboard stays on the board). It re-places itself when it grows (folds
+  opening: `place()` + `reveal()`, and a ResizeObserver), so all of it stays on screen.
+- Flip mirrors only `.rg-tok-art` (`is-flipped`), never the token box: labels, bars and badges stay readable.
+  Creatures and props: `item.flip` (per token, undoable); characters: `pc.<char>.flip` (every scene).
 - The board holds pointer capture during presses: find targets with `elementFromPoint`, not `e.target`, in
   click/dblclick handlers.
 - UI state that must not sync (tool, selection, viewing scene) lives in `state.js`; per-device prefs in settings.
@@ -96,10 +103,10 @@ the SW sheets), `library.js` (the DM's map library: folders, pins, recent, the S
   tabs share the bus and re-publish stale state. Disable the HTTP cache (modules are cached otherwise).
 - Syntax: portable `node --check`.
 
-## Status (2026-10-23)
+## Status (2026-10-25)
 Built and QA'd in headless Chrome (sandbox: DM setup and login, scenes with uploaded maps, fog, bestiary, custom
-creatures, props, interactions, light and darkvision, initiative, pins, banner, slideshow, token art, undo, reload,
-backups; real mode: the shared password opens SW's vault and loads the real party). Known gaps: fog is visual on top
+creatures, props, interactions, light and darkvision, initiative, pins, banner, slideshow, token art and flip, undo,
+reload, backups; real mode: the shared password opens SW's vault and loads the real party). Known gaps: fog is visual on top
 of a public map image once a scene is shown (players could fetch the image); creatures in the dark (not under fog)
 still reach players' browsers, only undrawn; `hello` presence names are self-reported;
 no dice roller; no walls / dynamic line of sight.

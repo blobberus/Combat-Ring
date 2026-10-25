@@ -97,7 +97,8 @@
 .rg-tok.is-dragging { transition: none; z-index: 5; }
 .rg-tok.can-drag { cursor: grab; }
 .rg-tok.is-dragging { cursor: grabbing; }
-.rg-tok-art { width: 100%; height: 100%; max-width: none; object-fit: contain; pointer-events: none; }
+.rg-tok-art { width: 100%; height: 100%; max-width: none; object-fit: contain; pointer-events: none; transition: transform 200ms ease; }
+.rg-tok.is-flipped .rg-tok-art { transform: scaleX(-1); } /* only the art turns: name, HP bar and badges stay readable */
 .rg-tok-initials, .rg-tok-flag, .rg-tok-conds, .rg-tok-hp, .rg-tok-label, .rg-tok-ring { position: absolute; pointer-events: none; }
 .rg-tok-initials { display: none; }
 .rg-tok-ring { inset: 0; border-radius: 50%; }
@@ -435,6 +436,11 @@
 .rg-menu-head { display: flex; align-items: flex-start; gap: var(--space-2); }
 .rg-menu-art { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none; background: var(--surface-2); }
 .rg-menu-art.is-prop { border-radius: var(--radius-sm); object-fit: contain; }
+.rg-menu-art.is-flipped, .rg-art-thumb.is-flipped { transform: scaleX(-1); }
+/* token image (menu.js artField) */
+.rg-art-pick { display: flex; align-items: flex-start; gap: var(--space-2); }
+.rg-art-thumb { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; flex: none; background: var(--surface-2); }
+.rg-art-btns { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
 .rg-menu-title { flex: 1; min-width: 0; }
 .rg-menu-name { font: 700 var(--text-lg) / 1.2 var(--font-body); color: var(--ink); overflow-wrap: anywhere; }
 .rg-menu-sub { font: 400 var(--text-xs) / 1.35 var(--font-ui); color: var(--ink-muted); }
@@ -565,10 +571,10 @@
 
 @media (prefers-reduced-motion: reduce) {
   .rg-slide-media[class*="a-"] { animation: none !important; }
-  .rg-tok { transition: none; }
+  .rg-tok, .rg-tok-art { transition: none; }
 }
 .rg-app.reduce-motion .rg-slide-media[class*="a-"] { animation: none !important; }
-.rg-app.reduce-motion .rg-tok { transition: none; }
+.rg-app.reduce-motion .rg-tok, .rg-app.reduce-motion .rg-tok-art { transition: none; }
 
 /* ---------- Phones --------------------------------------------------------- */
 @media (max-width: 760px) {

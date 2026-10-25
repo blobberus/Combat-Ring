@@ -133,6 +133,7 @@ export function pcProfile(charId) {
     name: c?.name || p.name || 'Adventurer',
     owner: c?.owner || p.owner || '',
     img: p.img || c?.portrait || null,
+    flip: !!p.flip, // its art mirrored (facing the other way)
     accent: p.color || c?.accent || null,
     size: p.size || c?.size || 'medium',
     speed,

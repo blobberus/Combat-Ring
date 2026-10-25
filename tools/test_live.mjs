@@ -1,11 +1,14 @@
-// node tools/test_live.mjs [broker-url…] — the live bus against real public brokers (needs the network).
+// node tools/test_live.mjs [broker-url…] — the live bus against real public brokers (config.json's unless given;
+// needs the network).
 // Two clients share a throwaway room: writes arrive, the newest version wins, a late joiner gets the retained
 // snapshot, transient messages arrive once, a wrong key reads nothing, and the room is cleaned up afterwards.
 import assert from 'node:assert/strict';
 import { Bus } from '../assets/js/core/bus.js';
 import { roomKeys } from '../assets/js/core/crypto.js';
 
-const brokers = process.argv.slice(2).length ? process.argv.slice(2) : ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
+import { readFileSync } from 'node:fs';
+
+const brokers = process.argv.slice(2).length ? process.argv.slice(2) : JSON.parse(readFileSync(new URL('../config.json', import.meta.url), 'utf8')).brokers;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (fn, ms = 8000) => { const end = Date.now() + ms; while (Date.now() < end) { if (fn()) return true; await wait(40); } return false; };
 

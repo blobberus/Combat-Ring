@@ -13,6 +13,7 @@
   "authKey": "sw:auth",
   "dmVault": "dm-vault.json",
   "brokers": [
+    "wss://public:public@public.cloud.shiftr.io",
     "wss://broker.hivemq.com:8884/mqtt",
     "wss://broker.emqx.io:8084/mqtt"
   ],

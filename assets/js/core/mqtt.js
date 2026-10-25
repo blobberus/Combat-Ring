@@ -1,7 +1,8 @@
 // Minimal MQTT 3.1.1 client over WebSocket (no dependencies; runs in the browser and in Node 22+).
 // Just what the live table needs: QoS 0 publish (optionally retained), subscribe, keepalive, auto-reconnect.
 // The keepalive is long (60 s, a ping every 30 s) because background tabs only get a timer about once a minute.
-// A retained message with an empty payload clears that topic on the broker.
+// A retained message with an empty payload clears that topic on the broker. A broker that wants a login takes it in
+// its URL (wss://user:pass@host/path, e.g. a public instance's published one); it is sent in CONNECT, not the URL.
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -58,6 +59,18 @@ export class MqttClient {
    */
   constructor(url, { clientId, keepalive = 60, onMessage, onStatus } = {}) {
     this.url = url;
+    this.username = '';
+    this.password = '';
+    try {
+      const u = new URL(url);
+      if (u.username || u.password) {
+        this.username = decodeURIComponent(u.username);
+        this.password = decodeURIComponent(u.password);
+        u.username = '';
+        u.password = '';
+        this.url = u.href;
+      }
+    } catch { /* not a URL: the WebSocket will say so */ }
     this.clientId = clientId || `cr-${Math.random().toString(36).slice(2, 12)}`;
     this.keepalive = keepalive;
     this.onMessage = onMessage || (() => {});
@@ -72,6 +85,7 @@ export class MqttClient {
     this.ws = null;
     this.pingTimer = 0;
     this.lastIn = 0;
+    this.refused = 0; // the CONNACK code of a broker that turned the login down
   }
 
   setState(s) {
@@ -100,8 +114,9 @@ export class MqttClient {
     this.ws = ws;
     this.buf = new Uint8Array(0);
     ws.onopen = () => {
-      const flags = 0x02; // clean session
-      const body = [...str('MQTT'), 4, flags, this.keepalive >> 8, this.keepalive & 255, ...str(this.clientId)];
+      const flags = 0x02 | (this.username ? 0x80 : 0) | (this.password ? 0x40 : 0); // clean session, login
+      const body = [...str('MQTT'), 4, flags, this.keepalive >> 8, this.keepalive & 255, ...str(this.clientId),
+        ...(this.username ? str(this.username) : []), ...(this.password ? str(this.password) : [])];
       ws.send(packet(0x10, body));
     };
     ws.onmessage = (ev) => {
@@ -122,7 +137,7 @@ export class MqttClient {
   retry() {
     if (this.closed) return;
     clearTimeout(this.retryTimer);
-    const wait = this.backoff;
+    const wait = this.refused ? 60000 : this.backoff; // a broker that turned the login down: ask again rarely
     this.backoff = Math.min(this.backoff * 2, 15000);
     this.retryTimer = setTimeout(() => this.open(), wait);
   }
@@ -148,7 +163,13 @@ export class MqttClient {
   handle(first, body) {
     const type = first >> 4;
     if (type === 2) { // CONNACK
-      if (body[1] !== 0) { console.warn('[mqtt] connection refused', body[1]); this.ws?.close(); return; }
+      if (body[1] !== 0) {
+        if (!this.refused) console.warn(`[mqtt] ${this.url} refused the connection (code ${body[1]}); trying again every minute`);
+        this.refused = body[1];
+        this.ws?.close();
+        return;
+      }
+      this.refused = 0;
       this.backoff = 1000;
       this.setState('online');
       clearInterval(this.pingTimer);

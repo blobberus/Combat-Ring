@@ -285,6 +285,20 @@ test('players get one-layer fog with its holes, and nothing revealed', () => {
   assert.equal(o2.get('fog.s1.f1').holes.length, 1);
 });
 
+test('flipped tokens and a token image the DM changed', () => {
+  const it = { scene: 's1', kind: 'creature', name: 'Goblin', x: 50, y: 50, flip: true, tokens: ['a.webp'], img: 'https://x.test/new.png', art0: { media: null, img: null, tokens: ['a.webp'] } };
+  const p = M.publicItem(it);
+  assert.equal(p.flip, true);
+  assert.deepEqual(p.imgs, ['https://x.test/new.png']);
+  assert.ok(!('art0' in p)); // the art it had stays with the DM
+  assert.ok(!('flip' in M.publicItem({ ...it, flip: false })));
+  // an uploaded image: players get its public copy once there is one, nothing before
+  const up = { ...it, img: null, tokens: [], media: 'm1' };
+  const ref = (pub) => M.makeMediaRef((k) => (k === 'media.m1' ? { w: 1, h: 1, pub } : null));
+  assert.deepEqual(M.projectItemMedia(M.publicItem(up), up, ref(null)).imgs, []);
+  assert.equal(M.projectItemMedia(M.publicItem(up), up, ref({ p: 'media/m1.webp', s: 'abc' })).imgs[0].p, 'media/m1.webp');
+});
+
 test('projection diff', () => {
   const next = new Map([['meta', { live: 'a' }], ['it.x', { x: 1 }]]);
   const cur = [['meta', { live: 'a' }], ['it.y', { x: 2 }], ['pin.p', { t: 1 }]];

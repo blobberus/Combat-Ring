@@ -10,6 +10,7 @@ const listeners = new Set();
 const fresh = () => ({ table: new Set(), dm: new Set(), remote: false, moved: new Set(), structural: false, view: false });
 let pending = fresh();
 let frame = 0;
+let relays = -1; // relays connected (a relay retrying its connection is not a change)
 
 /** Did an object change only its position (x, y)? */
 function posOnly(prev, next) {
@@ -45,7 +46,8 @@ export const world = {
         set.add(ev.key);
         if (!ev.local) pending.remote = true;
         schedule();
-      } else if (ev.type === 'room' || ev.type === 'status') {
+      } else if (ev.type === 'room' || (ev.type === 'status' && ev.online !== relays)) {
+        if (ev.type === 'status') relays = ev.online;
         pending.table.add('#'); // something structural: redraw everything
         pending.structural = true;
         schedule();

@@ -62,7 +62,12 @@ Owlbear Rodeo, dressed like the [Stone Wardens site](https://blobberus.github.io
 - **Creature menu** (click a creature's token): HP with Damage / Heal, roll HP, initiative (add / roll again / take out), **size** (Tiny to
   Gargantuan, or Custom: any number of squares across, e.g. 2.5), side (enemy,
   companion, neutral), **what players see of its stats** (nothing, a health bar, or the full stat block), conditions,
-  the name players see (e.g. "Hooded figure"), a light it carries, hide / show, duplicate, order, lock, delete.
+  hide / show, **flip**, duplicate, lock, delete. Under *More*: the name players see (e.g. "Hooded figure"), a light
+  it carries, its **token image** (upload and crop, another bestiary creature's token, or a web address, for this
+  token only; *Original* goes back) and its layer (bring to front, send to back).
+- **Flip** (the flip button in a token's menu, or **X** for the selection): mirrors the art of creatures, props and
+  characters so they face the other way; names and health bars stay readable. Players see it too. Several selected
+  tokens each turn around.
 - **Props** (Props panel): crates, barrels, carts, a covered wagon, tables, doors, trapdoors, chests, boulders, trees,
   campfires and braziers (they give light), and more, plus your own uploaded art. Props can be resized, turned,
   made **movable by players**, hidden.
@@ -97,7 +102,9 @@ Owlbear Rodeo, dressed like the [Stone Wardens site](https://blobberus.github.io
   there aren't drawn at all (no name on hover either); their own characters always show. In a **dim** scene the
   board is darker beyond their sight, but what is there shows. Darkvision (from the sheet; Truesight counts too)
   shows a faded, grayer view whose edge softness, gray, dimness and tint each player sets.
-- **Token art:** upload any image and crop it into a circle; otherwise the sheet's portrait or initials.
+- **Token art:** upload any image and crop it into a circle (in *Customize*, or *More* in the token menu, which also
+  takes a bestiary creature's token for a wild shape or a polymorph, or a web address); otherwise the sheet's
+  portrait or initials. **Flip** (token menu, or X) turns their character to face the other way, on every scene.
 - **Size:** Tiny to Gargantuan, or Custom (any number of squares across), in the token menu or *Customize*.
 - **Health bar:** they and the DM always see their numbers; the other players see the bar with HP, the bar only, or
   nothing, as the player chooses in *Customize*.
@@ -117,10 +124,11 @@ Owlbear Rodeo, dressed like the [Stone Wardens site](https://blobberus.github.io
 
 ## How it stays live
 
-Moves reach everyone in about a tenth of a second. Each token, fog shape, pin and setting is a small object
-published to **two public MQTT brokers at once** (HiveMQ and EMQX, over WebSocket), retained so a late joiner gets
-the whole table, and **encrypted** (AES-GCM) with a key derived from the site's token (table) or the DM's key (DM
-room), so the brokers relay noise. The newest version of each object wins; a broker that missed something is healed
+Moves reach everyone in a few tenths of a second. Each token, fog shape, pin and setting is a small object
+published to **three public MQTT brokers at once** (shiftr.io's public instance on port 443, HiveMQ and EMQX, over
+WebSocket; one that any two browsers both reach is enough), retained so a late joiner gets the whole table, and
+**encrypted** (AES-GCM) with a key derived from the site's token (table) or the DM's key (DM room), so the brokers
+relay noise. The top bar's dot is green while at least one relay is connected (hover it for each one). The newest version of each object wins; a broker that missed something is healed
 by whoever has the newer copy. The DM's browser publishes what players may see (the *projection*). Backups go to the
 Stone Wardens repository under `content/combat-ring/` every few minutes and on *Save* (Ctrl+S); uploaded images are
 stored there too (the DM's sealed until shown). Details: [docs/live-model.md](docs/live-model.md).

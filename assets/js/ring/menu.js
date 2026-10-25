@@ -1,19 +1,22 @@
 // The token menu: a card next to the selected token (or pin / note) with what this device may change about it.
-// DM: names, HP, initiative, disposition, what players see of its stats, conditions, size, light, hidden.
-// Players: their own PC's ranges and initiative; other things show what the DM lets them see.
+// DM: names, HP, initiative, disposition, what players see of its stats, conditions, size, light, hidden, flip and
+// token image. Players: their own PC's ranges, initiative, flip and token image; other things show what the DM lets
+// them see.
 import { h, clear, add, mount } from '../core/dom.js';
-import { icon, openModal, toast, segmented, field, select, checkbox, confirmDialog } from '../core/ui.js';
+import { icon, openModal, toast, segmented, field, select, checkbox, confirmDialog, pickFile, promptDialog } from '../core/ui.js';
 import { world, me } from './world.js';
 import { ui, parseKey, clearSelection, select as selectKeys } from './state.js';
-import { CONDITIONS, SIZE_NAMES, sizeCells, K, keyTail, healthState, rollFormula, abilityMod, fmtMod } from './model.js';
+import { CONDITIONS, SIZE_NAMES, sizeCells, K, keyTail, healthState, rollFormula, abilityMod, fmtMod, safeKeyPart } from './model.js';
 import * as A from './actions.js';
 import { getBoard } from './app.js';
 import { previewing } from './view.js';
-import { statBlock, fetchMonster } from './bestiary.js';
-import { pcProfile } from './characters.js';
+import { statBlock, fetchMonster, tokenUrls, hasToken } from './bestiary.js';
+import { pcProfile, party } from './characters.js';
 import { sheetUrl } from './sheets.js';
 import { openPcEditor } from './editors/pc-editor.js';
-import { cachedUrl, mediaUrl } from './media.js';
+import { cachedUrl, mediaUrl, addMedia, uploadPlain } from './media.js';
+import { cropDialog } from './editors/crop.js';
+import { pickCreature } from './editors/creature-editor.js';
 import { colorFor } from './tools.js';
 
 let host = null;
@@ -43,6 +46,8 @@ function ensureHost() {
     host = h('div', { class: 'rg-menu rg-float', hidden: true, role: 'dialog', 'aria-label': 'Token' });
     host.addEventListener('pointerdown', (e) => e.stopPropagation());
     host.addEventListener('focusout', () => setTimeout(() => { if (host && !host.contains(document.activeElement)) draw(); }, 0));
+    // it grows (a fold opens, a field appears): move it up so all of it stays on screen
+    new ResizeObserver(() => requestAnimationFrame(place)).observe(host);
     stage?.append(host);
   }
   return host;
@@ -163,12 +168,15 @@ function draw() {
 
 // ---------- helpers ----------
 
-function head(art, name, sub, { prop = false, editName = null } = {}) {
-  const img = h('img', { class: ['rg-menu-art', prop && 'is-prop'], alt: '' });
-  if (art) {
-    const u = cachedUrl(art);
-    if (u) img.src = u; else mediaUrl(art).then((x) => { if (x) img.src = x; }).catch(() => {});
-  } else img.hidden = true;
+function loadArt(img, art) {
+  if (!art) { img.hidden = true; return; }
+  const u = cachedUrl(art);
+  if (u) img.src = u; else mediaUrl(art).then((x) => { if (x) img.src = x; }).catch(() => {});
+}
+
+function head(art, name, sub, { prop = false, editName = null, flip = false } = {}) {
+  const img = h('img', { class: ['rg-menu-art', prop && 'is-prop', flip && 'is-flipped'], alt: '' });
+  loadArt(img, art);
   const title = editName
     ? h('input', { class: 'input rg-menu-name-input', value: name || '', 'aria-label': 'Name', onchange: (e) => editName(e.target.value.trim()) })
     : h('div', { class: 'rg-menu-name' }, name || '—');
@@ -188,8 +196,63 @@ function condChips(list, onToggle) {
 const openFolds = new Set();
 function fold(label, content, id) {
   const d = h('details', { class: 'rg-fold', open: openFolds.has(id) }, h('summary', null, label), content);
-  d.addEventListener('toggle', () => { if (d.open) openFolds.add(id); else openFolds.delete(id); });
+  let built = d.open; // built open (a redraw): its first toggle event is that, not a click
+  d.addEventListener('toggle', () => {
+    if (built) { built = false; if (d.open) return; }
+    if (d.open) openFolds.add(id); else openFolds.delete(id);
+    if (d.open && d.isConnected) { place(); reveal(d); } // the card moves up, and scrolls to what opened
+  });
   return d;
+}
+
+/** Scroll the card so `el` shows whole (its top first, when the card is shorter than it). */
+function reveal(el) {
+  if (!host) return;
+  const box = host.getBoundingClientRect(), r = el.getBoundingClientRect();
+  const below = r.bottom - (box.bottom - 12);
+  if (below > 0) host.scrollTop += Math.min(below, r.top - box.top - 12);
+}
+
+const flipAct = (on, onclick) => iconAct('flip', on ? 'Flip back (X)' : 'Flip: face the other way (X)', onclick, { active: on });
+
+/**
+ * Token image (in the menu's More): a preview and where to take a new one from (an upload, a bestiary token, a web
+ * address); reset (or null) goes back to the art it had.
+ */
+function artField(src, { flip = false, upload, bestiary, url, reset = null, resetLabel = 'Original', hint }) {
+  const img = h('img', { class: ['rg-art-thumb', flip && 'is-flipped'], alt: '' });
+  loadArt(img, src);
+  return fieldDiv('Token image', h('div', { class: 'rg-art-pick' }, img, h('div', { class: 'rg-art-btns' },
+    h('button', { class: 'btn btn-sm', type: 'button', title: 'Upload an image and crop it to the token', onclick: upload }, icon('upload'), 'Upload…'),
+    h('button', { class: 'btn btn-sm', type: 'button', title: 'Use the token art of a bestiary creature', onclick: bestiary }, icon('book-open'), 'Bestiary…'),
+    h('button', { class: 'btn btn-ghost btn-sm', type: 'button', title: 'Use an image from the web', onclick: url }, icon('link'), 'Web address…'),
+    reset ? h('button', { class: 'btn btn-ghost btn-sm', type: 'button', title: 'Go back to the image it had', onclick: reset }, icon('undo'), resetLabel) : null)), hint);
+}
+
+async function uploadArt(name, save) {
+  const file = await pickFile('image/*');
+  if (!file) return;
+  try {
+    const out = await cropDialog(file, { title: `${name || 'Token'} · token image`, circle: true, out: 512 });
+    if (!out) return;
+    toast('Saving the image…');
+    await save(out);
+    toast('Token image changed.', { type: 'success' });
+  } catch (e) { toast(`Could not use that image: ${e.message}`, { type: 'error' }); }
+}
+
+async function bestiaryArt(save) {
+  const m = await pickCreature('Use the token of…');
+  if (!m) return;
+  if (!hasToken(m) || !tokenUrls(m).length) { toast(`${m.name} has no token art in the bestiary.`); return; }
+  save(tokenUrls(m));
+}
+
+async function webArt(cur, save) {
+  const u = (await promptDialog('Image from the web', { label: 'Web address of a PNG, WebP, JPG or GIF', value: typeof cur === 'string' && /^https?:/.test(cur) ? cur : '', placeholder: 'https://…' }))?.trim();
+  if (!u) return;
+  if (!/^https?:\/\/\S+$/i.test(u)) { toast('That isn’t a web address (https://…).'); return; }
+  save(u);
 }
 
 function toggleIn(list, v) { const s = new Set(list || []); if (s.has(v)) s.delete(v); else s.add(v); return [...s]; }
@@ -267,7 +330,7 @@ function creatureMenu(key, it) {
   const w = it.w || 1;
   const size = it.size === 'custom' ? w : it.size && sizeCells(it.size) === w ? it.size : SIZE_NAMES.find((s) => s !== 'small' && sizeCells(s) === w) || w;
   return [
-    head(art, it.name, sub, { editName: (v) => v && p({ name: v }, 'rename') }),
+    head(art, it.name, sub, { editName: (v) => v && p({ name: v }, 'rename'), flip: it.flip }),
     ...hpBlock(() => world.d(K.item(id))?.hp, (hp, label) => p({ hp }, label), { formula: it.hpFormula, onRoll: () => { const r = Math.max(1, rollFormula(it.hpFormula)); p({ hp: { cur: r, max: r, temp: 0 } }, 'roll HP'); } }),
     fieldDiv('Initiative', inIni
       ? h('div', { class: 'row row-nowrap' }, numIn(it.init, (v) => p({ init: v }, 'initiative'), 'Initiative'),
@@ -284,13 +347,23 @@ function creatureMenu(key, it) {
     fold(`Conditions${it.conditions?.length ? ` (${it.conditions.length})` : ''}`, condChips(it.conditions, (c) => p({ conditions: toggleIn(it.conditions, c) }, 'condition')), 'conditions'),
     fold(it.alias ? `More · players see “${it.alias}”` : 'More', h('div', { class: 'stack stack-sm' },
       field('Players see it as', h('input', { class: 'input', value: it.alias || '', placeholder: it.name, onchange: (e) => p({ alias: e.target.value.trim() || null }, 'alias') }), 'Hover name for the players (e.g. “Hooded figure”).'),
-      field('Light it carries', lightSelect(it.light, (l) => p({ light: l }, 'light')))), 'more'),
+      field('Light it carries', lightSelect(it.light, (l) => p({ light: l }, 'light'))),
+      artField(art, {
+        flip: it.flip,
+        upload: () => uploadArt(it.name, async (out) => A.setCreatureArt(id, { media: await addMedia(out, { name: `${it.name} token`, kind: 'token' }) })),
+        bestiary: () => bestiaryArt((urls) => A.setCreatureArt(id, { tokens: urls })),
+        url: () => webArt(it.img, (u) => A.setCreatureArt(id, { img: u })),
+        reset: it.art0 ? () => A.resetCreatureArt(id) : null,
+        hint: 'This token only. Players see the new image wherever they see the token.',
+      }),
+      fieldDiv('Layer', h('div', { class: 'row row-nowrap' },
+        act('chevron-up', 'Bring to front', () => A.restack([currentKey], true)),
+        act('chevron-down', 'Send to back', () => A.restack([currentKey], false))))), 'more'),
     h('div', { class: 'rg-menu-actions' },
       act(it.hidden ? 'eye' : 'eye-off', it.hidden ? 'Show to players' : 'Hide', () => p({ hidden: !it.hidden }, it.hidden ? 'show' : 'hide'), { active: it.hidden }),
       iconAct('book-open', 'Stat block', () => openDetails(currentKey)),
+      flipAct(!!it.flip, () => A.flipKeys([currentKey])),
       iconAct('copy', 'Duplicate (Ctrl+D)', () => { const k = A.duplicateKeys([currentKey]); if (k[0]) selectKeys(k[0]); }),
-      iconAct('chevron-up', 'Bring to front', () => A.restack([currentKey], true)),
-      iconAct('chevron-down', 'Send to back', () => A.restack([currentKey], false)),
       iconAct(it.locked ? 'lock' : 'unlock', it.locked ? 'Unlock position' : 'Lock position', () => p({ locked: !it.locked }, 'lock'), { active: it.locked }),
       h('span', { class: 'spacer' }),
       iconAct('trash', 'Delete', () => A.deleteKeys([currentKey]))),
@@ -327,6 +400,7 @@ function multiMenu() {
     ini,
     h('div', { class: 'rg-menu-actions' },
       items.length ? act(anyShown ? 'eye-off' : 'eye', anyShown ? 'Hide' : 'Show to players', () => A.setItemsHidden(items.map((x) => x.id), anyShown), { active: !anyShown }) : null,
+      iconAct('flip', 'Flip each one (X)', () => A.flipKeys(keys)),
       h('span', { class: 'spacer' }),
       iconAct('trash', `Delete ${keys.length}`, () => A.deleteKeys(keys))),
   ];
@@ -339,7 +413,7 @@ function propMenu(key, it) {
   const p = (fields, label) => A.patchItem(id, fields, label);
   const num = (v, onchange, label, step = 1) => h('input', { class: 'input input-number', type: 'number', min: 0.5, step, value: v ?? '', 'aria-label': label, onchange: (e) => onchange(Number(e.target.value) || 1) });
   return [
-    head(it.media || it.img || null, it.name, 'Prop', { prop: true, editName: (v) => v && p({ name: v }, 'rename') }),
+    head(it.media || it.img || null, it.name, 'Prop', { prop: true, editName: (v) => v && p({ name: v }, 'rename'), flip: it.flip }),
     h('div', { class: 'rg-menu-row' },
       field('Width (squares)', num(it.w || 1, (v) => p({ w: v }, 'size'), 'Width', 0.5)),
       field('Height (squares)', num(it.h || 1, (v) => p({ h: v }, 'size'), 'Height', 0.5))),
@@ -347,7 +421,8 @@ function propMenu(key, it) {
       field('Turn', h('div', { class: 'row row-nowrap' },
         iconAct('undo', 'Turn left 90°', () => p({ rot: ((it.rot || 0) - 90 + 360) % 360 }, 'turn')),
         h('input', { class: 'input input-number', type: 'number', value: it.rot || 0, step: 15, 'aria-label': 'Angle', onchange: (e) => p({ rot: ((Number(e.target.value) || 0) % 360 + 360) % 360 }, 'turn') }),
-        h('button', { class: 'btn btn-icon btn-sm rg-flip', type: 'button', title: 'Turn right 90°', 'aria-label': 'Turn right', onclick: () => p({ rot: ((it.rot || 0) + 90) % 360 }, 'turn') }, icon('undo'))))),
+        h('button', { class: 'btn btn-icon btn-sm rg-flip', type: 'button', title: 'Turn right 90°', 'aria-label': 'Turn right', onclick: () => p({ rot: ((it.rot || 0) + 90) % 360 }, 'turn') }, icon('undo')),
+        flipAct(!!it.flip, () => A.flipKeys([currentKey]))))),
     checkbox(!!it.movable, (v) => p({ movable: v }, 'movable'), 'Players can move it'),
     field('Light', lightSelect(it.light, (l) => p({ light: l }, 'light'))),
     h('div', { class: 'rg-menu-actions' },
@@ -429,7 +504,7 @@ function pcMenu(key, dm) {
   const unlocked = A.pcUnlocked(charId, scene);
   const handles = A.canHandlePc(charId, scene); // place, move, resize, take off: the DM, or its player once unlocked
   const who = pr.owner || 'its player';
-  const out = [head(pr.img, pr.name, [pr.owner && `Played by ${pr.owner}`, `Speed ${pr.speed} ft`, pr.darkvision ? `Darkvision ${pr.darkvision} ft` : null].filter(Boolean).join(' · '))];
+  const out = [head(pr.img, pr.name, [pr.owner && `Played by ${pr.owner}`, `Speed ${pr.speed} ft`, pr.darkvision ? `Darkvision ${pr.darkvision} ft` : null].filter(Boolean).join(' · '), { flip: pr.flip })];
   if (dm) {
     out.push(h('div', { class: 'rg-menu-lock' },
       h('span', { class: ['rg-lock-state', unlocked && 'is-open'] }, icon(unlocked ? 'unlock' : 'lock'), unlocked ? `${who} can move it` : 'Locked: only you move it'),
@@ -447,6 +522,15 @@ function pcMenu(key, dm) {
       onclick: () => { const base = prefs.ranges || [{ id: 'move', label: 'Move', ft: null, on: true }]; setPrefs({ ranges: base.map((x, j) => (j === i ? { ...x, on: !x.on } : x)) }); },
     }, `${r.label} ${r.ft} ft`)))));
     out.push(field('Show ranges', segmented([{ value: 'selected', label: 'Selected' }, { value: 'always', label: 'Always' }, { value: 'never', label: 'Never' }], pr.showRanges, (v) => setPrefs({ showRanges: v }))));
+    out.push(fold('More', artField(pr.img, {
+      flip: pr.flip,
+      upload: () => uploadArt(pr.name, async (art) => A.setPcPrefs(charId, { img: await uploadPlain(art, `tokens/${safeKeyPart(charId)}`) })),
+      bestiary: () => bestiaryArt((urls) => A.setPcPrefs(charId, { img: urls[0] })),
+      url: () => webArt(prefs.img, (u) => A.setPcPrefs(charId, { img: u })),
+      reset: prefs.img ? () => A.setPcPrefs(charId, { img: null }) : null,
+      resetLabel: party.get(charId)?.portrait ? 'Sheet portrait' : 'Initials',
+      hint: 'On every scene, for everyone. A bestiary token suits a wild shape or a polymorph.',
+    }), 'more'));
   } else {
     const hs = token()?.health; // what this player may see of another PC's health (its player chooses)
     if (hs) out.push(h('p', { class: 'rg-menu-meta' }, hs.text ? `HP ${hs.text}` : `Health: ${hs.word}`));
@@ -454,6 +538,7 @@ function pcMenu(key, dm) {
   }
   out.push(h('div', { class: 'rg-menu-actions' },
     canEdit ? act('edit', 'Customize…', () => openPcEditor(charId)) : null,
+    canEdit ? flipAct(pr.flip, () => A.flipKeys([currentKey])) : null,
     h('span', { class: 'spacer' }),
     handles ? iconAct('trash', 'Take off the map', () => A.deleteKeys([currentKey])) : null));
   return out;

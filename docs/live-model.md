@@ -4,7 +4,7 @@
 
 The site is static (GitHub Pages) and every player shares one GitHub token, which allows only a few hundred writes an
 hour. A battle table needs every move on every screen within a fraction of a second. So live play runs through
-**public MQTT brokers** (no account, WebSocket, ~50 ms), and GitHub is only the durable backup and the image store.
+**public MQTT brokers** (no account, WebSocket, 100-400 ms), and GitHub is only the durable backup and the image store.
 
 ## The bus (`assets/js/core/bus.js`, `mqtt.js`)
 
@@ -12,9 +12,14 @@ hour. A battle table needs every move on every screen within a fraction of a sec
   `{k, t: [ms, clientId], by, d}`. `d: null` is a delete (tombstone). New subscribers get every retained object.
 - **Versions.** Hybrid logical clock: a write is stamped `max(now, newest seen + 1)`; the newest `t` wins everywhere
   (ties by client id), so clock skew can't make a later edit lose.
-- **Two brokers** (`config.json` `brokers`): writes go to both; reads merge by version. After a broker's snapshot
-  arrives, a client re-sends the recent objects that broker lacks, and any retained copy older than ours is re-sent
-  ("heal"), so a broker that restarted catches up.
+- **Several brokers** (`config.json` `brokers`): writes go to all; reads merge by version (the first copy to arrive
+  counts). After a broker's snapshot arrives, a client re-sends the recent objects that broker lacks, and any retained
+  copy older than ours is re-sent ("heal"), so a broker that restarted catches up. Brokers come and go: in October
+  2026 HiveMQ's public broker refused logins (CONNACK 5) from the DM's network and EMQX's port 8084 was unreachable
+  there, so live play had no relay at all; shiftr.io's public instance (`wss://public:public@public.cloud.shiftr.io`,
+  port 443, its published login) works through such networks and is listed first. `mqtt.js` takes a login from the
+  URL (`user:pass@`) and asks a broker that turned the login down again only once a minute. Check them with
+  `node tools/test_live.mjs` (or one URL as its argument).
 - **Transient messages** `cr1/<roomId>/x/<channel>` (not retained): `hello`/`bye` (presence), `ruler`, `ping`, `req`
   (a player asking the DM's client to move a movable prop). Each carries a random id; duplicates are dropped.
 - **Sizes.** EMQX keeps retained payloads only up to about 100 KB; keep objects small (one fog shape, one token).
@@ -43,7 +48,7 @@ Table room (players read; `world.t`):
 | `it.<item>` | projector | what players see of a creature / prop / triggered notice (name = alias, health or stats if shown) |
 | `ini.dm-<item>` | projector | visible creatures' initiative |
 | `turn`, `show` | projector | combat turn, the slideshow being presented |
-| `pc.<char>` | player / DM | token settings: image, color, size (name or squares), ranges, vision look, light and `hpShow` (`numbers` / `bar` / `private`: what the other players' screens show). Older `hp`, `conditions`, `speed`, `darkvision` fields are ignored: the sheet has them |
+| `pc.<char>` | player / DM | token settings: image, `flip` (art mirrored), color, size (name or squares), ranges, vision look, light and `hpShow` (`numbers` / `bar` / `private`: what the other players' screens show). Older `hp`, `conditions`, `speed`, `darkvision` fields are ignored: the sheet has them |
 | `sheet.<char>` | first to see a change | what the Stone Wardens sheet says (see below): `{at, approx, hp: {cur, max, temp}, conditions, exhaustion, senses, darkvision, speed, by}` |
 | `pct.<scene>.<char>` | player / DM | a PC's position on a scene |
 | `pin.<id>` | anyone | `{scene, x, y, text, color, by, resolved}` |
@@ -51,7 +56,9 @@ Table room (players read; `world.t`):
 
 DM room (`world.d`): `dmeta` (live scene, banner with show flags, curtain, turn, presenting, `unlocked[scene][char]`),
 `scene.<id>` (all scenes; `fogColor` black / white), `fog.<scene>.<shape>` (`{pts, holes, on, z, flat: true}`: one
-layer, see below), `item.<id>` (creatures, props, notes; with `hidden`, stats, HP),
+layer, see below), `item.<id>` (creatures, props, notes; with `hidden`, stats, HP, `flip`; a creature's art is
+`media` (an upload), `img` (a URL) or `tokens` (bestiary URLs, best first), and `art0` keeps the art it had before the
+DM changed it from the token menu: players get `flip` and the art, never `art0`),
 `cre.<id>` (custom creatures), `cprop.<id>` (custom props), `media.<id>` (image registry), `deck.<id>` (slideshows),
 and the map library (`ring/library.js`): `folder.<id>` (`{name, parent, order, color}`; folders nest to any depth,
 unknown or cyclic parents count as top level), `recent` (`{ids}`, the last 12 scenes the DM stayed on), and on each

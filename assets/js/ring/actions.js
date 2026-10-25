@@ -230,6 +230,54 @@ export function patchItem(id, fields, label = 'edit') {
   world.dPut(key, { ...cur, ...fields }, { undo: true, label });
 }
 
+/** May this device change a character's token settings (art, flip, ranges)? Its player, or the DM. */
+export const canEditPc = (charId) => (world.dm && !getSetting('dmPreview')) || me.owns(charId);
+
+/** A character's token settings (pc.<charId> on the table, all scenes): merged into the newest copy. */
+export function setPcPrefs(charId, fields) {
+  if (!canEditPc(charId)) return;
+  world.tPut(K.pc(charId), { ...(world.t(K.pc(charId)) || {}), ...fields }, world.dm ? dmUndo : {});
+}
+
+/**
+ * Mirror the art of these tokens (each one turns around): the DM's creatures and props (on that token), and
+ * characters this device may change (their player's choice, on every scene). -> how many turned
+ */
+export function flipKeys(vks) {
+  let n = 0;
+  const dm = world.dm && !getSetting('dmPreview');
+  undoGroup('flip', () => {
+    for (const vk of vks) {
+      const { room, key } = parseKey(vk);
+      const itemKey = room === 'dm' ? key : key.startsWith('it.') ? K.item(keyTail(key)) : null;
+      if (itemKey) {
+        const it = dm && world.d(itemKey);
+        if (it && (it.kind === 'creature' || it.kind === 'prop')) { world.dPut(itemKey, { ...it, flip: !it.flip }, dmUndo); n++; }
+      } else if (key.startsWith('pct.')) {
+        const charId = key.split('.').slice(2).join('.');
+        if (canEditPc(charId)) { setPcPrefs(charId, { flip: !world.t(K.pc(charId))?.flip }); n++; }
+      }
+    }
+  });
+  return n;
+}
+
+/**
+ * DM: change a creature's token art from its menu. art: {media} (an upload), {img} (a URL) or {tokens} (bestiary
+ * art). The art it had first is kept (art0) for resetCreatureArt.
+ */
+export function setCreatureArt(id, art) {
+  const cur = world.d(K.item(id));
+  if (!cur) return;
+  const art0 = cur.art0 || { media: cur.media || null, img: cur.img || null, tokens: cur.tokens || [] };
+  patchItem(id, { media: null, img: null, tokens: [], ...art, art0 }, 'token image');
+}
+
+export function resetCreatureArt(id) {
+  const cur = world.d(K.item(id));
+  if (cur?.art0) patchItem(id, { ...cur.art0, art0: null }, 'original image');
+}
+
 /** Bring to front / send to back (within its kind's layer). */
 export function restack(vks, front = true) {
   undoGroup('order', () => {

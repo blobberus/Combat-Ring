@@ -428,10 +428,11 @@ export function mountRing(app, { sandbox = false } = {}) {
   // ---------- status & people ----------
   function drawStatus() {
     const hl = world.bus.health();
-    const state = hl.online === hl.total ? 'live' : hl.online ? 'partial' : 'offline';
+    // one relay is enough (some networks reach only some of them): live while any is connected
+    const state = hl.online ? 'live' : 'offline';
     status.dataset.state = state;
-    status.lastChild.textContent = state === 'live' ? 'Live' : state === 'partial' ? 'Live (one relay down)' : 'Reconnecting…';
-    status.title = hl.urls.map((u) => `${u.url.replace(/^wss:\/\//, '').split('/')[0]}: ${u.state}`).join('\n') + (sandbox ? '\n(sandbox: this browser only)' : '');
+    status.lastChild.textContent = state === 'live' ? 'Live' : 'Reconnecting…';
+    status.title = (sandbox ? '' : `Connected through ${hl.online} of ${hl.total} relays\n`) + hl.urls.map((u) => `${u.url.replace(/^wss:\/\//, '').split('/')[0]}: ${u.state}`).join('\n') + (sandbox ? '\n(sandbox: this browser only)' : '');
   }
   world.bus.on((ev) => { if (ev.type === 'status') drawStatus(); });
   drawStatus();
@@ -503,6 +504,7 @@ export function mountRing(app, { sandbox = false } = {}) {
     else if (k === 'h' && e.shiftKey && world.dm) hideOrShowLive();
     else if (k === 'h' && dm && ui.selected.size) toggleHidden();
     else if (k === 'i' && dm && ui.selected.size) addSelectedToInitiative();
+    else if (k === 'x' && ui.selected.size) A.flipKeys([...ui.selected]);
     else if (k === '+' || k === '=') board.zoomBy(1.25);
     else if (k === '-') board.zoomBy(0.8);
     else if (k === '0') board.refit();
