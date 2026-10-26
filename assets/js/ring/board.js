@@ -68,6 +68,7 @@ export function createBoard(root, { onTool, onHover, onViewChange, insets } = {}
   }
 
   function zoomAt(cx, cy, factor) {
+    stopGlide();
     const r = rect();
     const px = cx - r.left, py = cy - r.top;
     const ns = clamp(st.s * factor, MIN_ZOOM, MAX_ZOOM);
@@ -82,6 +83,7 @@ export function createBoard(root, { onTool, onHover, onViewChange, insets } = {}
    * map for the DM; for players, the part that isn't under fog (and their own tokens).
    */
   function fit(pad = 16) {
+    stopGlide();
     const r = rect();
     if (!r.width || !r.height) return;
     const i = insets?.(r) || { top: 0, right: 0, bottom: 0, left: 0 };
@@ -114,12 +116,36 @@ export function createBoard(root, { onTool, onHover, onViewChange, insets } = {}
   }
 
   function centerOn(x, y, s = st.s) {
+    stopGlide();
     const r = rect();
     st.touched = true;
     st.s = clamp(s, MIN_ZOOM, MAX_ZOOM);
     st.tx = r.width / 2 - x * st.s;
     st.ty = r.height / 2 - y * st.s;
     applyTransform();
+  }
+
+  // A short eased glide that centers a point (the cycle button), at the same zoom. It moves the middle of the view
+  // (so a resize midway doesn't throw it off); any pan, zoom, fit or press on the board stops it.
+  let glide = 0;
+  function stopGlide() { cancelAnimationFrame(glide); glide = 0; }
+  function glideTo(x, y) {
+    stopGlide();
+    const r = rect();
+    const fx = (r.width / 2 - st.tx) / st.s, fy = (r.height / 2 - st.ty) / st.s;
+    const far = Math.hypot(x - fx, y - fy) * st.s; // screen pixels to travel
+    if (far < 2 || root.closest('.reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches) { centerOn(x, y); return; }
+    const t0 = performance.now(), ms = Math.min(420, 180 + far / 6);
+    const frame = (now) => {
+      const k = Math.min(1, (now - t0) / ms), e = 1 - (1 - k) ** 3;
+      const b = rect();
+      st.touched = true;
+      st.tx = b.width / 2 - (fx + (x - fx) * e) * st.s;
+      st.ty = b.height / 2 - (fy + (y - fy) * e) * st.s;
+      applyTransform();
+      glide = k < 1 ? requestAnimationFrame(frame) : 0;
+    };
+    glide = requestAnimationFrame(frame);
   }
 
   // ---------- input ----------
@@ -131,6 +157,7 @@ export function createBoard(root, { onTool, onHover, onViewChange, insets } = {}
 
   root.addEventListener('wheel', (e) => {
     e.preventDefault();
+    stopGlide();
     st.touched = true;
     if (e.ctrlKey) zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.01)); // trackpad pinch
     else if (e.shiftKey) { st.tx -= e.deltaY; applyTransform(); }
@@ -144,6 +171,7 @@ export function createBoard(root, { onTool, onHover, onViewChange, insets } = {}
 
   root.addEventListener('pointerdown', (e) => {
     if (e.target.closest('.rg-float, button, input, textarea, select, a')) return;
+    stopGlide();
     root.setPointerCapture?.(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2) {
@@ -680,7 +708,7 @@ export function createBoard(root, { onTool, onHover, onViewChange, insets } = {}
   let fitFog = '';
 
   const api = {
-    root, world, st, render, fit, centerOn, toWorld, toScreen, zoomAt, setOverlay, drawOverlay,
+    root, world, st, render, fit, centerOn, glideTo, toWorld, toScreen, zoomAt, setOverlay, drawOverlay,
     tokenEl: (key) => els.get(key) || null,
     markEl: (key) => marks.get(key) || null,
     setTool(tool) { st.tool = tool; root.dataset.tool = tool; },

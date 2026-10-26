@@ -155,6 +155,7 @@ export function settingsDialog() {
           ['V', 'Select and move'], ['Space + drag', 'Pan (also right or middle drag)'], ['Wheel', 'Zoom'], ['M', 'Measure'], ['P', 'Drop a pin'],
           ['Double-click', 'Ping the map, or open a token’s details'], ['Arrows', 'Nudge the selection (Shift: 5 squares)'], ['Delete', 'Delete the selection'],
           ['X', world.dm ? 'Flip the selected tokens (face the other way)' : 'Flip your selected character (face the other way)'],
+          ['C / Shift+C', 'Next / previous character or creature on the board (in combat, by initiative)'],
           ['Alt', 'Place without snapping'], ['+ / − / 0', 'Zoom in, out, fit'], ['Esc', 'Cancel'],
           ...(world.dm ? [['F', 'Fog of war'], ['N', 'Interaction'], ['H', 'Hide / show the selection'], ['I', 'Add the selected creatures to initiative'], ['Shift+drag', 'Select several'], ['Shift+H', 'Hide the live scene from the players / show it again'], ['Ctrl+Z / Ctrl+Shift+Z', 'Undo / redo'], ['Ctrl+D', 'Duplicate'], ['Ctrl+S', 'Save a backup now'], ['Shift+P', 'Players’ view']] : []),
         ].flatMap(([k, d]) => [h('dt', null, h('kbd', null, k)), h('dd', null, d)]))),

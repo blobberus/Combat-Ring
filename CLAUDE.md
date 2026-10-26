@@ -36,7 +36,8 @@ tools/              build_bestiary.py, make_dm_vault.mjs, test_model.mjs, test_l
 `ring/`: `model.js` (pure: keys, geometry, fog, distances, initiative, **project()**), `world.js` (rooms, batching,
 undo, `me`), `state.js` (local UI state), `view.js` (view model per role), `board.js` (renderer + pan/zoom),
 `tools.js` (pointer tools), `actions.js` (every mutation), `menu.js` (token menu, stat block modal), `app.js`
-(shell: top bar, tools, zoom, DM bar, banner, tooltip, keys), `panels/` (party, initiative, pins; DM: scenes (short
+(shell: top bar, tools, the rail's cycle button (`cycleOrder`, `board.glideTo`), zoom, DM bar, banner, tooltip,
+keys), `panels/` (party, initiative, pins; DM: scenes (short
 list) + `scene-library.js` (the wide library: tree, cards, drag and drop), creatures, props, slides, table = scene
 settings), `editors/` (scene/map, creature, PC token, crop), `slideshow.js`,
 `projector.js`, `persist.js`, `media.js`, `characters.js`, `sheets.js` (live HP / conditions / senses / speed from
@@ -105,7 +106,8 @@ the SW sheets), `library.js` (the DM's map library: folders, pins, recent, the S
 
 ## Status (2026-10-25)
 Built and QA'd in headless Chrome (sandbox: DM setup and login, scenes with uploaded maps, fog, bestiary, custom
-creatures, props, interactions, light and darkvision, initiative, pins, banner, slideshow, token art and flip, undo,
+creatures, props, interactions, light and darkvision, initiative, pins, banner, slideshow, token art and flip, the
+cycle button, undo,
 reload, backups; real mode: the shared password opens SW's vault and loads the real party). Known gaps: fog is visual on top
 of a public map image once a scene is shown (players could fetch the image); creatures in the dark (not under fog)
 still reach players' browsers, only undrawn; `hello` presence names are self-reported;

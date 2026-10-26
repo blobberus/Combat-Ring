@@ -118,6 +118,11 @@ Owlbear Rodeo, dressed like the [Stone Wardens site](https://blobberus.github.io
 - **Fit to the screen** (the corner button, or 0) fits the map into the part of the screen the bars leave free. For
   players it fits what isn't under fog, and until they pan or zoom their view follows what the DM reveals. Opening or
   closing the side panel keeps the middle of the view where it was.
+- **Cycle** (the circling-arrows button on the left rail, or C) glides the view to the next character or creature on
+  the board and opens its menu: your own characters first, then the other characters, then creatures by name
+  (Goblin 2 before Goblin 10). In combat it follows initiative, and the first press finds whoever's turn it is.
+  Shift+click, right-click or Shift+C goes back; scrolling over the button scrubs through them. Players cycle only
+  through what they can see; the DM also through hidden creatures.
 - Hover any token to see its name; the DM decides how much more they see.
 - **Measure** (M) with the 2024 rule (every square 5 ft), 5-10-5 or straight line; everyone sees the ruler.
   Double-click the map to ping it.

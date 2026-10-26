@@ -249,6 +249,50 @@ export function mountRing(app, { sandbox = false } = {}) {
     if (key && pos) { board.centerOn(pos.x, pos.y); select(key); }
   }
 
+  // ---------- cycle: step through the characters and creatures on the board (the rail's button, C) ----------
+  // In combat: initiative order (the first press goes to whoever's turn it is), then those not in it. Otherwise: your
+  // own characters, the other characters, then the creatures, by name. Only what this screen shows (players: what
+  // they can see; the DM: hidden creatures too).
+  let cycled = null; // where the last step went (Esc clears the selection, not the place in the cycle)
+  const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+  function cycleOrder() {
+    const toks = (view?.tokens || []).filter((t) => t.kind === 'pc' || t.kind === 'creature');
+    const rank = (t) => (t.kind === 'pc' ? (t.mine ? 0 : 1) : 2);
+    toks.sort((a, b) => rank(a) - rank(b) || byName.compare(a.name || '', b.name || '') || (a.key < b.key ? -1 : 1));
+    const dm = world.dm && !previewing();
+    if (!(dm ? world.d('dmeta')?.turn : world.t('turn'))?.active) return toks;
+    const at = new Map(toks.map((t) => [t.key, t]));
+    const keyOf = (e) => (e.charId ? `t:${K.pct(view.sceneId, e.charId)}` : e.src === 'dm' && e.item ? (dm ? `d:${K.item(e.item)}` : `t:${K.pub(e.item)}`) : null);
+    const order = [];
+    for (const e of A.initiativeEntries({ forDm: dm })) {
+      const t = e.value != null && e.value !== '' ? at.get(keyOf(e)) : null;
+      if (t && !order.includes(t)) order.push(t);
+    }
+    return [...order, ...toks.filter((t) => !order.includes(t))];
+  }
+  function cycle(dir) {
+    const list = cycleOrder();
+    if (!list.length) { toast(view?.sceneId ? 'No characters or creatures on the board.' : 'No scene on the board.', { timeout: 1600 }); return; }
+    const keys = list.map((t) => t.key);
+    const from = [...ui.selected].find((k) => keys.includes(k)) || cycled;
+    const i = keys.indexOf(from);
+    const t = i >= 0 ? list[(i + dir + list.length) % list.length] : list.find((x) => x.turn) || list[dir > 0 ? 0 : list.length - 1];
+    cycled = t.key;
+    if (!['select', 'pan'].includes(ui.tool)) setUi({ tool: 'select' }); // drawing tools drop the selection
+    board.glideTo(t.x, t.y);
+    select(t.key);
+  }
+  // Scrolling over the button scrubs: a step per wheel notch (a trackpad's small deltas add up to one).
+  let scrubbed = 0;
+  function scrub(e) {
+    e.preventDefault();
+    scrubbed += e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 100 : 1);
+    if (Math.abs(scrubbed) < 50) return;
+    const dir = Math.sign(scrubbed);
+    scrubbed = 0;
+    cycle(dir);
+  }
+
   function renderDmBar() {
     if (!world.dm) { dmbar.hidden = true; sigs.delete('dmbar'); return; }
     const vid = dmViewingId();
@@ -329,6 +373,14 @@ export function mountRing(app, { sandbox = false } = {}) {
       add(toolsEl, h('button', { class: ['rg-tool', ui.tool === id && 'is-active'], type: 'button', title: key ? `${title} (${key})` : title, 'aria-label': title, 'aria-pressed': String(ui.tool === id), onclick: () => setUi({ tool: id }) },
         icon(ic), key ? h('span', { class: 'rg-tool-key' }, key) : null));
     }
+    add(toolsEl, h('hr', { class: 'divider' }),
+      h('button', {
+        class: 'rg-tool', type: 'button', 'aria-label': 'Cycle through the characters and creatures on the board',
+        title: 'Next character or creature on the board (C)\nShift+click, right-click or Shift+C: back · scroll over it to scrub',
+        onclick: (e) => cycle(e.shiftKey ? -1 : 1),
+        oncontextmenu: (e) => { e.preventDefault(); cycle(-1); },
+        onwheel: (e) => scrub(e),
+      }, icon('cycle'), h('span', { class: 'rg-tool-key' }, 'C')));
     if (dm) {
       add(toolsEl, h('hr', { class: 'divider' }),
         h('button', { class: 'rg-tool', type: 'button', title: 'Undo (Ctrl+Z)', 'aria-label': 'Undo', onclick: () => undo() }, icon('undo')),
@@ -505,6 +557,7 @@ export function mountRing(app, { sandbox = false } = {}) {
     else if (k === 'h' && dm && ui.selected.size) toggleHidden();
     else if (k === 'i' && dm && ui.selected.size) addSelectedToInitiative();
     else if (k === 'x' && ui.selected.size) A.flipKeys([...ui.selected]);
+    else if (k === 'c') cycle(e.shiftKey ? -1 : 1);
     else if (k === '+' || k === '=') board.zoomBy(1.25);
     else if (k === '-') board.zoomBy(0.8);
     else if (k === '0') board.refit();
