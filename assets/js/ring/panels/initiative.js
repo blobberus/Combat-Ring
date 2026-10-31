@@ -33,11 +33,11 @@ export default {
             h('button', { class: 'btn btn-primary btn-sm', type: 'button', onclick: () => A.advanceTurn(1) }, 'Next turn', icon('chevron-right')),
             h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => A.setTurn({ active: false }) }, 'End')]
           : [h('button', { class: 'btn btn-primary btn-sm', type: 'button', disabled: !order.some((e) => e.value != null), onclick: () => A.setTurn({ active: true, round: 1, current: order.find((e) => e.value != null)?.id || null }) }, icon('sword'), 'Start combat')],
-        h('span', { class: 'spacer' }),
-        h('button', { class: 'btn-icon btn-sm', type: 'button', title: 'Roll for creatures without a number', 'aria-label': 'Roll for creatures', onclick: () => A.rollCreatureInit({ say: true }) }, icon('d20')),
-        h('button', { class: 'btn-icon btn-sm', type: 'button', title: 'Add an entry (lair action, event…)', 'aria-label': 'Add an entry', onclick: async () => { const n = await promptDialog('Add to initiative', { label: 'Name', value: 'Lair action' }); if (n) A.addInitExtra(n, 20); } }, icon('plus')),
-        h('button', { class: 'btn-icon btn-sm', type: 'button', title: 'Clear initiative', 'aria-label': 'Clear initiative', onclick: async () => { if (await confirmDialog('Clear every initiative number and end combat?', { okLabel: 'Clear', danger: true })) A.clearInitiative(); } }, icon('trash')),
-        minimize));
+        h('span', { class: 'cr-turnbar-tools' }, // one group: in a narrow panel it wraps to its own line, together
+          h('button', { class: 'btn-icon btn-sm', type: 'button', title: 'Roll for creatures without a number', 'aria-label': 'Roll for creatures', onclick: () => A.rollCreatureInit({ say: true }) }, icon('d20')),
+          h('button', { class: 'btn-icon btn-sm', type: 'button', title: 'Add an entry (lair action, event…)', 'aria-label': 'Add an entry', onclick: async () => { const n = await promptDialog('Add to initiative', { label: 'Name', value: 'Lair action' }); if (n) A.addInitExtra(n, 20); } }, icon('plus')),
+          h('button', { class: 'btn-icon btn-sm', type: 'button', title: 'Clear initiative', 'aria-label': 'Clear initiative', onclick: async () => { if (await confirmDialog('Clear every initiative number and end combat?', { okLabel: 'Clear', danger: true })) A.clearInitiative(); } }, icon('trash')),
+          minimize)));
     } else if (turn.active) {
       add(el, h('div', { class: 'cr-turnbar' }, h('span', { class: 'cr-round' }, `Round ${turn.round || 1}`),
         current === 'hidden' ? h('span', { class: 'muted text-sm' }, 'Something unseen acts…') : null,

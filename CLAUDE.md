@@ -83,6 +83,9 @@ the SW sheets), `library.js` (the DM's map library: folders, pins, recent, the S
   the pane out over the board (`.rg-panel.is-wide`, negative margin: the stage keeps its size).
 - The token menu never takes focus on open (keyboard stays on the board). It re-places itself when it grows (folds
   opening: `place()` + `reveal()`, and a ResizeObserver), so all of it stays on screen.
+- The floating bars fit the board area, not the window: `.rg-stage.is-narrow` (under 820 px: a small screen with the
+  side panel open) drops the brand name; the DM bar wraps; on phones the stage ends before the panel's icon rail and
+  the tool rail is one row that scrolls sideways.
 - Flip mirrors only `.rg-tok-art` (`is-flipped`), never the token box: labels, bars and badges stay readable.
   Creatures and props: `item.flip` (per token, undoable); characters: `pc.<char>.flip` (every scene).
 - The board holds pointer capture during presses: find targets with `elementFromPoint`, not `e.target`, in

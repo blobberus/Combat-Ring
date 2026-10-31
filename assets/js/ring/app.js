@@ -103,6 +103,7 @@ export function mountRing(app, { sandbox = false } = {}) {
   add(stage, top, banner, turnCard, topright, toolsEl, sub, zoom, dmbar, placingBar);
   add(document.body, tipEl);
   requestAnimationFrame(() => { if (zoom.offsetWidth) stage.style.setProperty('--zoom-w', `${zoom.offsetWidth}px`); }); // the DM bar starts after it
+  new ResizeObserver(() => stage.classList.toggle('is-narrow', stage.clientWidth < 820)).observe(stage); // the bars fit the board, not the window
 
   const show = createSlideshow(stage);
   const panel = createPanel(app, { board });
