@@ -55,23 +55,22 @@ function run() {
   clearTimeout(timer);
   timer = 0;
   if (!world.dm) return;
-  const dm = new Map(world.bus.entries('dm'));
-  const get = (k) => dm.get(k) ?? null;
   if (full) {
     full = false;
     items.clear();
+    const dm = new Map(world.bus.entries('dm'));
     const next = project(dm);
     apply(diffProjection(world.tList(''), next));
     ensureMedia(dm);
     return;
   }
-  // fast path: only items changed
+  // fast path: only items changed (read just what they need: the whole campaign is in the DM's room)
+  const get = (k) => world.bus.get('dm', k) ?? null;
   const live = get('dmeta')?.live;
   const blackout = !!get('dmeta')?.blackout;
   const scene = live ? get(K.scene(live)) : null;
   const fogOn = scene?.fogOn !== false;
-  const fogPre = `fog.${live}.`;
-  const shapes = live ? oneLayer([...dm.entries()].filter(([k, v]) => v && k.startsWith(fogPre)).map(([, v]) => v)) : [];
+  const shapes = live ? oneLayer(world.bus.entries('dm', `fog.${live}.`).map(([, v]) => v)) : [];
   const mediaRef = makeMediaRef(get);
   const changes = [];
   for (const id of items) {

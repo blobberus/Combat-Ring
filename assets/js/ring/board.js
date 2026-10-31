@@ -55,7 +55,11 @@ export function createBoard(root, { onTool, onHover, onViewChange, insets } = {}
     onViewChange?.(st);
   }
 
-  function rect() { return root.getBoundingClientRect(); }
+  // The board's box, read again only after the layout changed (a resize, the side panel): every pointer move and pan
+  // asks for it, and reading it just after a token moved made the browser lay the page out again each time.
+  let box = null;
+  function rect() { return (box ||= root.getBoundingClientRect()); }
+  addEventListener('resize', () => { box = null; });
 
   function toWorld(cx, cy) {
     const r = rect();
@@ -254,6 +258,7 @@ export function createBoard(root, { onTool, onHover, onViewChange, insets } = {}
   // view where it was instead of letting the map slide.
   let lastSize = null;
   new ResizeObserver(() => {
+    box = null;
     const r = rect();
     if (st.fitted !== st.sceneId) { fit(); st.fitted = st.sceneId; } else if (lastSize && r.width && r.height) {
       st.tx += (r.width - lastSize.w) / 2;

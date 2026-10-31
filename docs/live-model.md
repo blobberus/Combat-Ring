@@ -20,8 +20,21 @@ hour. A battle table needs every move on every screen within a fraction of a sec
   port 443, its published login) works through such networks and is listed first. `mqtt.js` takes a login from the
   URL (`user:pass@`) and asks a broker that turned the login down again only once a minute. Check them with
   `node tools/test_live.mjs` (or one URL as its argument).
+- **Copies.** Each relay delivers its own copy of every message, our own writes included (MQTT echoes them); the
+  copies are the same sealed bytes. A copy equal to the object's stored bytes (`raw`), or to one being decrypted at
+  that moment (keyed by the iv, the first 12 bytes), or a transient message whose iv was seen, is not decrypted
+  again: one decrypt per change instead of one per relay, none for our own echoes. A snapshot still counts such a
+  copy as that relay's, and if the opened copy turns out older than ours, every relay that held it is healed.
+- **Writes in a hurry.** A write overtaken by a newer one of the same key before it was sealed is not sent (a fast
+  drag sends its newest step). A drag sends a step at most every 70 ms, and the step held back goes out when that
+  time is up, so a pause mid-drag shows where the token is.
+- **Reading.** `entries(room, prefix)` reads an index by key prefix ('item.', 'fog.<scene>.', 'pct.<scene>.'): the
+  DM's room holds the whole campaign, and walking all of it on every redraw and drag step slowed big campaigns. The
+  projector's one-item fast path reads only what that item needs.
+- Tests: `node tools/test_bus.mjs` (no network: the index, overtaken writes, copies and echoes, healing).
 - **Transient messages** `cr1/<roomId>/x/<channel>` (not retained): `hello`/`bye` (presence), `ruler`, `ping`, `req`
-  (a player asking the DM's client to move a movable prop). Each carries a random id; duplicates are dropped.
+  (a player asking the DM's client to move a movable prop). Each carries a random id; duplicates are dropped (most
+  before they are decrypted, by their iv).
 - **Sizes.** EMQX keeps retained payloads only up to about 100 KB; keep objects small (one fog shape, one token).
 - **Sandbox** (`?sandbox`): a BroadcastChannel between tabs with retained messages in localStorage, same interface.
 

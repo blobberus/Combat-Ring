@@ -21,6 +21,23 @@ const BIG = 96 * 1024; // larger retained payloads may be dropped by some broker
 /** Is version a newer than b? Versions are [ms, clientId]. */
 export const newer = (a, b) => !b || (!!a && (a[0] !== b[0] ? a[0] > b[0] : a[1] > b[1]));
 
+const ivOf = (bytes) => String.fromCharCode(...bytes.subarray(0, 12)); // a sealed message's random iv: its identity
+
+const sameBytes = (a, b) => {
+  if (!a || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+};
+
+// The prefixes a key is listed under, for entries(prefix) without walking the whole room: 'fog.s1.f9' is under 'fog.'
+// and 'fog.s1.'; 'item.c4' under 'item.'.
+function prefixesOf(key) {
+  const a = key.indexOf('.');
+  if (a < 0) return [];
+  const b = key.indexOf('.', a + 1);
+  return b < 0 ? [key.slice(0, a + 1)] : [key.slice(0, a + 1), key.slice(0, b + 1)];
+}
+
 const rid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
 
 // Sandbox / one-browser transport: BroadcastChannel between tabs, retained messages in localStorage.
@@ -101,10 +118,11 @@ export class Bus {
     this.cid = rid();
     this.name = name;
     this.clock = 0;
-    this.rooms = new Map(); // name -> {name, key, id, objects: Map(key -> {t, d, by, raw})}
+    this.rooms = new Map(); // name -> {name, key, id, objects: Map(key -> {t, d, by, raw}), index: Map(prefix -> Set(key))}
     this.byId = new Map();
     this.listeners = new Set();
     this.seen = new Set(); // ids of recent transient messages (each broker delivers its own copy)
+    this.opening = new Map(); // iv -> sealed bytes being decrypted now (the other relays' copies wait for that one)
     this.seenOrder = [];
     this.out = Promise.resolve(); // publishes are sealed and sent in order
     this.healing = new Set();
@@ -148,7 +166,7 @@ export class Bus {
   /** Join a room: {key: CryptoKey, id: hex}. Resolves when its objects are in (or a timeout passes). */
   addRoom(name, { key, id }) {
     if (this.rooms.has(name)) this.removeRoom(name);
-    const room = { name, key, id, objects: new Map() };
+    const room = { name, key, id, objects: new Map(), index: new Map() };
     this.rooms.set(name, room);
     this.byId.set(id, room);
     for (const t of this.transports) {
@@ -204,12 +222,20 @@ export class Bus {
 
   entry(room, key) { return this.rooms.get(room)?.objects.get(key) || null; }
 
-  /** [[key, value]] of live (not deleted) objects whose key starts with prefix. */
+  /**
+   * [[key, value]] of live (not deleted) objects whose key starts with prefix. 'item.' or 'fog.<scene>.' read just
+   * those keys from the index (the DM's room holds every scene of the campaign; walking all of it on every redraw and
+   * every step of a drag added up); other prefixes narrow to their first part's keys.
+   */
   entries(room, prefix = '') {
     const out = [];
     const r = this.rooms.get(room);
     if (!r) return out;
-    for (const [k, e] of r.objects) if (e.d != null && k.startsWith(prefix)) out.push([k, e.d]);
+    const a = prefix.indexOf('.');
+    const b = a < 0 ? -1 : prefix.indexOf('.', a + 1);
+    const keys = a < 0 ? null : r.index.get(b === prefix.length - 1 ? prefix : prefix.slice(0, a + 1)) || [];
+    if (!keys) { for (const [k, e] of r.objects) if (e.d != null && k.startsWith(prefix)) out.push([k, e.d]); return out; }
+    for (const k of keys) { const e = r.objects.get(k); if (e.d != null && k.startsWith(prefix)) out.push([k, e.d]); }
     return out;
   }
 
@@ -219,6 +245,23 @@ export class Bus {
     const r = this.rooms.get(room);
     if (r) for (const [k, e] of r.objects) out[k] = { t: e.t, d: e.d, by: e.by };
     return out;
+  }
+
+  /** Store an object, keeping the prefix index. */
+  setObj(room, key, entry) {
+    if (!room.objects.has(key)) {
+      for (const p of prefixesOf(key)) {
+        let set = room.index.get(p);
+        if (!set) room.index.set(p, (set = new Set()));
+        set.add(key);
+      }
+    }
+    room.objects.set(key, entry);
+  }
+
+  delObj(room, key) {
+    if (!room.objects.delete(key)) return;
+    for (const p of prefixesOf(key)) room.index.get(p)?.delete(key);
   }
 
   // ---------- writing ----------
@@ -240,9 +283,11 @@ export class Bus {
     if (/[/#+]/.test(key)) throw new Error(`bad key ${key}`);
     const prev = room.objects.get(key);
     const entry = { t: this.stamp(), d: value ?? null, by: this.name };
-    room.objects.set(key, entry);
+    this.setObj(room, key, entry);
     this.emit({ type: 'obj', room: roomName, key, value: entry.d, prev: prev?.d ?? null, by: this.name, local: true });
     this.out = this.out.then(async () => {
+      // written again (a drag's next step) before this one went out: only the newest is worth sending
+      if (room.objects.get(key) !== entry) return;
       const bytes = await this.seal(room, { k: key, t: entry.t, by: entry.by, d: entry.d });
       if (room.objects.get(key) === entry) entry.raw = bytes;
       if (bytes.length > BIG) console.warn(`[bus] ${key} is ${Math.round(bytes.length / 1024)} KB; some brokers keep only smaller ones`);
@@ -269,10 +314,11 @@ export class Bus {
       if (cur && !newer(o.t, cur.t)) continue;
       this.observe(o.t);
       const entry = { t: o.t, d: o.d ?? null, by: o.by || '' };
-      room.objects.set(key, entry);
+      this.setObj(room, key, entry);
       n++;
       this.emit({ type: 'obj', room: roomName, key, value: entry.d, prev: cur?.d ?? null, by: entry.by, local: false, restored: true });
       this.out = this.out.then(async () => {
+        if (room.objects.get(key) !== entry) return; // replaced meanwhile
         const bytes = await this.seal(room, { k: key, t: entry.t, by: entry.by, d: entry.d });
         if (room.objects.get(key) === entry) entry.raw = bytes;
         this.publishAll(`${PREFIX}/${room.id}/o/${key}`, bytes, true);
@@ -289,7 +335,7 @@ export class Bus {
     let n = 0;
     for (const [k, e] of room.objects) {
       if (e.d == null && e.t[0] < cut) {
-        room.objects.delete(k);
+        this.delObj(room, k);
         this.publishAll(`${PREFIX}/${room.id}/o/${k}`, new Uint8Array(0), true);
         n++;
       }
@@ -303,8 +349,18 @@ export class Bus {
     if (!room) return;
     const msg = { c: channel, i: rid(), f: this.cid, by: this.name, d: data };
     this.out = this.out.then(async () => {
-      this.publishAll(`${PREFIX}/${room.id}/x/${channel}`, await this.seal(room, msg), false);
+      const bytes = await this.seal(room, msg);
+      this.remember(ivOf(bytes)); // its echoes from the relays are dropped unopened
+      this.publishAll(`${PREFIX}/${room.id}/x/${channel}`, bytes, false);
     }).catch((e) => console.error('[bus] send failed', e));
+  }
+
+  /** Note a transient message as seen (its id, or its sealed bytes' iv), keeping the last few hundred. */
+  remember(id) {
+    if (this.seen.has(id)) return;
+    this.seen.add(id);
+    this.seenOrder.push(id);
+    if (this.seenOrder.length > 900) this.seen.delete(this.seenOrder.shift());
   }
 
   async seal(room, value) { return sealBytes(room.key, utf8.encode(JSON.stringify(value))); }
@@ -341,26 +397,40 @@ export class Bus {
     if (parts[0] !== PREFIX || parts.length < 4) return;
     const room = this.byId.get(parts[1]);
     if (!room || !bytes.length) return;
+    // Every relay delivers its own copy of each message, ours included: the same sealed bytes, arriving together. A
+    // copy of what we hold, have seen or are opening right now isn't opened again; a snapshot still counts it as that
+    // relay's.
+    const key = parts[2] === 'o' ? parts.slice(3).join('/') : null;
+    const iv = ivOf(bytes);
+    const twin = this.opening.get(iv);
+    const copy = sameBytes(twin?.bytes, bytes);
+    if (copy || (key != null && sameBytes(room.objects.get(key)?.raw, bytes))) {
+      const burst = key != null && retained ? tr.bursts.get(room.name) : null;
+      if (burst && !burst.done) { burst.keys.add(key); burst.bump(); }
+      if (copy && retained) twin.relays.push(tr); // healed with the first copy if it turns out old
+      return;
+    }
+    if (key == null && this.seen.has(iv)) return;
     let env;
-    try { env = JSON.parse(utf8.decode(await openBytes(room.key, bytes))); } catch { return; } // not ours / tampered
+    const job = { bytes, relays: retained ? [tr] : [] }; // relays whose snapshot holds this copy
+    this.opening.set(iv, job);
+    try { env = JSON.parse(utf8.decode(await openBytes(room.key, bytes))); } catch { return; } finally { this.opening.delete(iv); } // not ours / tampered
     if (parts[2] === 'o') {
-      const key = parts.slice(3).join('/');
       if (env.k !== key || !Array.isArray(env.t)) return;
       this.observe(env.t);
       const burst = retained ? tr.bursts.get(room.name) : null;
       if (burst && !burst.done) { burst.keys.add(key); burst.bump(); }
       const cur = room.objects.get(key);
       if (!cur || newer(env.t, cur.t)) {
-        room.objects.set(key, { t: env.t, d: env.d ?? null, by: env.by || '', raw: bytes });
+        this.setObj(room, key, { t: env.t, d: env.d ?? null, by: env.by || '', raw: bytes });
         this.emit({ type: 'obj', room: room.name, key, value: env.d ?? null, prev: cur?.d ?? null, by: env.by || '', local: false });
-      } else if (retained && newer(cur.t, env.t)) {
-        this.heal(tr, room, key); // this broker kept an older copy
+      } else if (newer(cur.t, env.t)) {
+        for (const t of job.relays) this.heal(t, room, key); // these brokers kept an older copy
       }
     } else if (parts[2] === 'x') {
+      this.remember(iv);
       if (env.f === this.cid || !env.i || this.seen.has(env.i)) return;
-      this.seen.add(env.i);
-      this.seenOrder.push(env.i);
-      if (this.seenOrder.length > 600) this.seen.delete(this.seenOrder.shift());
+      this.remember(env.i);
       this.emit({ type: 'msg', room: room.name, channel: env.c, data: env.d, from: env.f, by: env.by || '' });
     }
   }

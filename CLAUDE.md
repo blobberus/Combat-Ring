@@ -31,7 +31,7 @@ assets/js/main.js   boot: config -> gate -> repo -> table room -> mountRing -> r
 assets/js/core/     dom, util, idb, github, sandbox (SW copies, adapted), crypto (SW dm-crypto + site vault + room
                     keys), auth (config, vaults, sw:auth), settings (cr:settings), ui, mqtt, bus, repo
 assets/js/ring/     the table (below)
-tools/              build_bestiary.py, make_dm_vault.mjs, test_model.mjs, test_live.mjs
+tools/              build_bestiary.py, make_dm_vault.mjs, test_model.mjs, test_bus.mjs, test_live.mjs
 ```
 `ring/`: `model.js` (pure: keys, geometry, fog, distances, initiative, **project()**), `world.js` (rooms, batching,
 undo, `me`), `state.js` (local UI state), `view.js` (view model per role), `board.js` (renderer + pan/zoom),
@@ -100,7 +100,8 @@ the SW sheets), `library.js` (the DM's map library: folders, pins, recent, the S
   when their signature changed; never rebuild a control under the pointer on every frame.
 
 ## Testing
-- `node tools/test_model.mjs` (pure model + projection) and `node tools/test_live.mjs` (real brokers).
+- `node tools/test_model.mjs` (pure model + projection), `node tools/test_bus.mjs` (the bus without a network: prefix
+  index, overtaken writes, relay copies and echoes, healing) and `node tools/test_live.mjs` (real brokers).
 - Browser QA: headless Chrome via CDP on its own port (another session may own 9333) and the local server on a free
   port (8765 is often Stone-Wardens'); `?sandbox`, two tabs = DM + player. Close leftover tabs first: live sandbox
   tabs share the bus and re-publish stale state. Disable the HTTP cache (modules are cached otherwise).

@@ -91,6 +91,7 @@ function tokenDown(key, pt, e, board) {
   });
   let moved = false;
   let last = 0;
+  let trail = 0; // the step held back by the throttle goes out when it ends (a pause mid-drag shows where it is)
   const lead = items.find((i) => i.k === key);
   const positions = (p, snap) => items.map((i) => {
     let x = i.x + p.x - start.x, y = i.y + p.y - start.y;
@@ -126,12 +127,12 @@ function tokenDown(key, pt, e, board) {
       }
       const lp = positions(p, null).find((q) => q.i === lead);
       if (lp) showLine(lp);
-      if (Date.now() - last > THROTTLE) {
-        last = Date.now();
-        for (const { i, x, y } of positions(p, null)) A.moveTo(i.k, x, y, { final: false });
-      }
+      const send = () => { trail = 0; last = Date.now(); for (const { i, x, y } of positions(p, null)) A.moveTo(i.k, x, y, { final: false }); };
+      clearTimeout(trail);
+      if (Date.now() - last > THROTTLE) send(); else trail = setTimeout(send, THROTTLE - (Date.now() - last));
     },
     up(p, ev) {
+      clearTimeout(trail);
       board.setOverlay('drag', null);
       dragging(board, false);
       ui.dragFrom = null;
@@ -148,6 +149,7 @@ function tokenDown(key, pt, e, board) {
       world.invalidate('view');
     },
     cancel() {
+      clearTimeout(trail);
       board.setOverlay('drag', null);
       dragging(board, false);
       ui.dragFrom = null;
