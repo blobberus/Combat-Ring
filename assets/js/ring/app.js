@@ -28,6 +28,14 @@ let board = null;
 
 export function getBoard() { return board; }
 
+/** Glide the view to a piece and select it (the cycle button, the Pieces panel). A drawing tool gives way to Select. */
+export function focusPiece(key, x, y) {
+  if (!board) return;
+  if (!['select', 'pan'].includes(ui.tool)) setUi({ tool: 'select' }); // drawing tools drop the selection
+  board.glideTo(x, y);
+  select(key);
+}
+
 export function mountRing(app, { sandbox = false } = {}) {
   const stage = h('div', { class: 'rg-stage' });
   const boardEl = h('div');
@@ -138,7 +146,7 @@ export function mountRing(app, { sandbox = false } = {}) {
     if (k === 'dmPreview') { clearSelection(); closeMenu(); drawTools(); } // no DM menu or DM tools in the player view
     if (['names', 'hpBars', 'hpPos', 'hpSize', 'hpColor'].includes(k)) render();
     if (['iniMini', 'panelOpen', 'panelTab'].includes(k)) renderTurn();
-    if (['names', 'dmPreview', 'snap', 'diagonals', 'playerName', 'chars'].includes(k)) { render(); panel.refresh({ table: new Set(['#']), dm: new Set() }); }
+    if (['names', 'dmPreview', 'snap', 'diagonals', 'playerName', 'chars', 'highlightParty'].includes(k)) { render(); panel.refresh({ table: new Set(['#']), dm: new Set() }); }
     if (k === 'reduceMotion') app.classList.toggle('reduce-motion', !!getSetting('reduceMotion'));
     if (k === 'playerName' || k === 'chars') { world.setName(me.name()); announce(); }
   });
@@ -278,9 +286,7 @@ export function mountRing(app, { sandbox = false } = {}) {
     const i = keys.indexOf(from);
     const t = i >= 0 ? list[(i + dir + list.length) % list.length] : list.find((x) => x.turn) || list[dir > 0 ? 0 : list.length - 1];
     cycled = t.key;
-    if (!['select', 'pan'].includes(ui.tool)) setUi({ tool: 'select' }); // drawing tools drop the selection
-    board.glideTo(t.x, t.y);
-    select(t.key);
+    focusPiece(t.key, t.x, t.y);
   }
   // Scrolling over the button scrubs: a step per wheel notch (a trackpad's small deltas add up to one).
   let scrubbed = 0;

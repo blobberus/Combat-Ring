@@ -16,6 +16,8 @@ const DEFAULTS = {
   diagonals: 'five', // 'five' (2024: every square 5 ft) | 'alternate' (5-10-5) | 'euclid'
   panelOpen: true,
   panelTab: 'party',
+  piecesOpen: { party: true, others: false }, // the Pieces panel's folds: Party, Characters and Creatures
+  highlightParty: false, // the party's characters glow on the board (Pieces panel)
   iniMini: false, // during combat, a small "whose turn, who's next" card instead of the Initiative panel
   reduceMotion: false,
   placeHidden: true, // DM: creatures placed on a scene start hidden from players

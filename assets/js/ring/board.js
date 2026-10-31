@@ -476,7 +476,7 @@ export function createBoard(root, { onTool, onHover, onViewChange, insets } = {}
       order[t.kind === 'prop' ? 'prop' : 'tok'].push(el);
       // untouched tokens keep their DOM as it is (a frame of a player's move touches one token, not all of them)
       const sig = JSON.stringify([c, names, hpMode, el.classList.contains('is-dragging'), t.kind, t.x, t.y, t.w, t.h, t.rot, t.flip, t.disp, t.hidden, t.selected, t.turn,
-        t.canDrag, t.mine, t.fogged, t.missing, t.accent, t.img, t.imgs, t.name, t.label, t.health, t.conditions]);
+        t.canDrag, t.mine, t.fogged, t.missing, t.accent, t.img, t.imgs, t.name, t.label, t.health, t.conditions, t.highlight]);
       if (el.sig === sig) continue;
       el.sig = sig;
       const w = sizeCells(t.w) * c, hh = sizeCells(t.h ?? t.w) * c;
@@ -487,7 +487,7 @@ export function createBoard(root, { onTool, onHover, onViewChange, insets } = {}
       el.className = ['rg-tok', `k-${t.kind}`, t.disp && `d-${t.disp}`, t.hidden && 'is-hidden', t.selected && 'is-selected', t.turn && 'is-turn',
         t.canDrag && 'can-drag', t.mine && 'is-mine', names === 'always' && 'show-name', names === 'never' && 'no-name', t.fogged && 'is-fogged',
         el.classList.contains('is-dragging') && 'is-dragging', ((!t.img && !(t.imgs || []).length) || el.firstChild.dataset.failed) && 'no-art', t.missing && 'is-missing',
-        t.flip && 'is-flipped'].filter(Boolean).join(' ');
+        t.flip && 'is-flipped', t.highlight && 'is-highlit'].filter(Boolean).join(' ');
       el.style.setProperty('--accent-tok', t.accent || '');
       const img = el.firstChild;
       const srcs = t.imgs || (t.img ? [t.img] : []);

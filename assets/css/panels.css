@@ -59,6 +59,28 @@ body:has(.modal-backdrop) .toasts { top: var(--space-4); bottom: auto; }
 /* party */
 .cr-char-art { width: 40px; height: 40px; flex: none; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font: 700 var(--text-md) / 1 var(--font-body); color: var(--pin-glyph); background: var(--accent-tok, var(--pin-slate)); box-shadow: 0 0 0 2px var(--accent-tok, var(--pin-slate)); }
 .cr-char-art img { width: 100%; height: 100%; object-fit: cover; }
+
+/* Pieces: two folds; a character on the board is outlined in its color; creatures ringed by side */
+.cr-pieces { margin: 0 0 var(--space-3); }
+.cr-pieces > summary { display: flex; align-items: center; gap: 6px; padding: 6px 0; list-style: none; font: 700 var(--text-md) / 1.3 var(--font-body); color: var(--ink); }
+.cr-pieces > summary::-webkit-details-marker { display: none; }
+.cr-pieces-chev { display: grid; color: var(--ink-faint); transition: transform 150ms ease; }
+.cr-pieces-chev .icon { width: 16px; height: 16px; }
+.cr-pieces[open] > summary .cr-pieces-chev { transform: rotate(90deg); }
+.reduce-motion .cr-pieces-chev { transition: none; }
+.cr-pieces-title { flex: 1; }
+.cr-pieces > .cr-panel-actions:first-of-type, .cr-pieces > .cr-callout, .cr-pieces > .cr-me { margin-top: var(--space-1); }
+.cr-pieces-none { margin: var(--space-1) 0 0; }
+.cr-row.is-on-board, .cr-me.is-on-board { border-color: var(--accent-tok, var(--pin-lapis)); box-shadow: inset 0 0 0 1px var(--accent-tok, var(--pin-lapis)); }
+.cr-row.is-on-board { background: color-mix(in srgb, var(--accent-tok, var(--pin-lapis)) 6%, transparent); }
+.cr-row.is-on-board:hover { background: color-mix(in srgb, var(--accent-tok, var(--pin-lapis)) 12%, var(--surface)); }
+.cr-piece-art { background: var(--pin-umber); box-shadow: 0 0 0 2px var(--disp-enemy); }
+.cr-piece-art.d-ally { box-shadow: 0 0 0 2px var(--disp-ally); }
+.cr-piece-art.d-neutral { box-shadow: 0 0 0 2px var(--disp-neutral); }
+.cr-piece-art:has(img) { background: var(--surface-2); }
+.cr-piece-art img { object-fit: contain; }
+.cr-piece.is-turn { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+.cr-highlight[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
 .cr-me { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); margin-bottom: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .cr-me-head { display: flex; align-items: center; gap: var(--space-3); }
 .cr-me-name { font: 700 var(--text-lg) / 1.2 var(--font-body); }

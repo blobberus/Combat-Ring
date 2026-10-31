@@ -37,7 +37,8 @@ tools/              build_bestiary.py, make_dm_vault.mjs, test_model.mjs, test_l
 undo, `me`), `state.js` (local UI state), `view.js` (view model per role), `board.js` (renderer + pan/zoom),
 `tools.js` (pointer tools), `actions.js` (every mutation), `menu.js` (token menu, stat block modal), `app.js`
 (shell: top bar, tools, the rail's cycle button (`cycleOrder`, `board.glideTo`), zoom, DM bar, banner, tooltip,
-keys), `panels/` (party, initiative, pins; DM: scenes (short
+keys), `panels/` (pieces = `party.js` (id `party`): Party + Characters and Creatures, listed from the board's last view
+`board.st.view` so they follow its visibility; initiative, pins; DM: scenes (short
 list) + `scene-library.js` (the wide library: tree, cards, drag and drop), creatures, props, slides, table = scene
 settings), `editors/` (scene/map, creature, PC token, crop), `slideshow.js`,
 `projector.js`, `persist.js`, `media.js`, `characters.js`, `sheets.js` (live HP / conditions / senses / speed from
@@ -76,7 +77,8 @@ the SW sheets), `library.js` (the DM's map library: folders, pins, recent, the S
 
 ## Conventions
 - `h()` / `add()` / `mount()` from core/dom.js; never native `el.append(x, maybeNull)` (it prints "null").
-- Panels: `{id, title, icon, dm?, relevant(changes), render(el, ctx), headExtra?, wide?}`; they re-render on world
+  `h()`'s style objects set custom properties (`'--accent-tok'`) through `setProperty` (plain assignment ignores them).
+- Panels: `{id, title, icon, dm?, relevant(changes, ctx), render(el, ctx), headExtra?, wide?}`; they re-render on world
   changes except while a text field inside has focus (`typingIn`); a committed field blurs itself. `wide()` true opens
   the pane out over the board (`.rg-panel.is-wide`, negative margin: the stage keeps its size).
 - The token menu never takes focus on open (keyboard stays on the board). It re-places itself when it grows (folds

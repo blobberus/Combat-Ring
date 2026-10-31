@@ -70,6 +70,7 @@ function pcTokens(sceneId, role) {
   const out = [];
   const turn = turnTarget(role);
   const unlocked = world.dm ? world.d('dmeta')?.unlocked?.[sceneId] || {} : Object.fromEntries((world.t('meta')?.unlocked || []).map((id) => [id, true]));
+  const highlight = !!getSetting('highlightParty'); // the Pieces panel's Highlight (this screen only)
   for (const [k, pos] of world.tList(`pct.${sceneId}.`)) {
     if (!pos) continue;
     const charId = k.slice(`pct.${sceneId}.`.length);
@@ -86,7 +87,7 @@ function pcTokens(sceneId, role) {
       name: p.name, label: p.name, owner: p.owner, img: p.img, flip: p.flip, accent: p.accent, mine, missing: p.missing,
       canDrag: role === 'dm' || (mine && !!unlocked[charId]), locked: !unlocked[charId], selected: ui.selected.has(viewKey('table', k)), turn: turn === `pc-${charId}`,
       dragFrom: ui.dragFrom?.key === viewKey('table', k) ? ui.dragFrom : null,
-      conditions: p.conditions, health, profile: p, z: 1000,
+      conditions: p.conditions, health, profile: p, highlight, z: 1000,
     });
   }
   return out;

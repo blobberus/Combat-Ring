@@ -126,7 +126,7 @@ export function createPanel(app, { board }) {
       drawRail();
       const p = active();
       if (!isOpen()) return;
-      if (p.relevant && changes && !p.relevant(changes)) return;
+      if (p.relevant && changes && !p.relevant(changes, ctx)) return;
       draw();
     },
     rebuild() { rendered = null; drawRail(); draw(true); },

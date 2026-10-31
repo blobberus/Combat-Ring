@@ -48,7 +48,7 @@ Owlbear Rodeo, dressed like the [Stone Wardens site](https://blobberus.github.io
   them. The fog controls fold to a small tab (the tool stays
   on).
 - **Characters are locked:** only the DM places, moves, resizes or removes the party's tokens, until the DM unlocks
-  a character for its player on that scene (its token menu, or the lock buttons and *Unlock all* in Party). New
+  a character for its player on that scene (its token menu, or the lock buttons and *Unlock all* in Pieces). New
   scenes start locked.
 - **Creatures** (Creatures panel): the whole 5etools bestiary (about 4,500 creatures with their token art), with search
   and CR / type / size / book filters and the full stat block. *Place* (or drag a row onto the map). New creatures
@@ -118,6 +118,13 @@ Owlbear Rodeo, dressed like the [Stone Wardens site](https://blobberus.github.io
 - **Fit to the screen** (the corner button, or 0) fits the map into the part of the screen the bars leave free. For
   players it fits what isn't under fog, and until they pan or zoom their view follows what the DM reveals. Opening or
   closing the side panel keeps the middle of the view where it was.
+- **Pieces** (the first panel) has two folds. **Party** (open at first) lists the Stone Wardens characters; a
+  character on the board is outlined in its color. **Characters and Creatures** (folded at first) lists every
+  creature on the board, companions and neutral characters included. Click a row with a piece on the board to glide
+  there and open its menu. Players see only what they can see: hidden creatures, anything under fog or in the dark
+  aren't listed, and a party member they can't see says *out of sight*. The DM sees everything, with hidden and
+  fogged creatures marked. Each device remembers which folds are open. **Highlight** (top of the panel) makes the
+  party's tokens glow on your screen until you turn it off.
 - **Cycle** (the circling-arrows button on the left rail, or C) glides the view to the next character or creature on
   the board and opens its menu: your own characters first, then the other characters, then creatures by name
   (Goblin 2 before Goblin 10). In combat it follows initiative, and the first press finds whoever's turn it is.

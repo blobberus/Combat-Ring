@@ -135,6 +135,20 @@
   border: calc(3px * var(--inv)) dashed var(--gold);
   pointer-events: none;
 }
+/* the Pieces panel's Highlight: a halo in each party character's color, breathing slowly */
+.rg-tok.is-highlit::before {
+  content: "";
+  position: absolute;
+  inset: calc(-11px * var(--inv));
+  border-radius: 50%;
+  border: calc(3px * var(--inv)) solid var(--accent-tok, var(--pin-lapis));
+  box-shadow: 0 0 calc(16px * var(--inv)) calc(5px * var(--inv)) color-mix(in srgb, var(--accent-tok, var(--pin-lapis)) 60%, transparent);
+  pointer-events: none;
+  animation: rg-highlit 1.8s ease-in-out infinite;
+}
+@keyframes rg-highlit { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.5; transform: scale(1.07); } }
+.reduce-motion .rg-tok.is-highlit::before { animation: none; }
+@media (prefers-reduced-motion: reduce) { .rg-tok.is-highlit::before { animation: none; } }
 .rg-tok.is-hidden { opacity: 0.5; }
 .rg-tok.is-fogged:not(.is-hidden) { opacity: 0.8; }
 .rg-tok.is-missing { filter: grayscale(1); }
