@@ -507,6 +507,83 @@ function well() {
     path(`M89 ${cy}H96V${cy + 10}`, ink(4.4)) + path(`M89 ${cy}H96V${cy + 10}`, ink(2.4, IRON)) + bucket(68, 74);
 }
 
+/* ---------- fire and light ---------- */
+
+// flames seen from above: tongues curling round a hot heart (deep red, orange, pale gold, then white heat)
+function flames(cx, cy, r, seed, n = 7) {
+  const R = rng(seed), step = 360 / n, tips = Array.from({ length: n }, (_, i) => [i * step + R() * 22, 0.6 + R() * 0.4]);
+  // each tongue swells on its leading side and curls round to its tip
+  const layer = (s, c, twist) => {
+    let d = '';
+    tips.forEach(([a, k], i) => {
+      const rr = r * s * k, at = (f, da) => P(polar(cx, cy, rr * f, a + step * da));
+      d += `${i ? 'L' : 'M'}${P(polar(cx, cy, r * s * 0.4, a - step / 2))}C${at(0.62, -0.62)} ${at(0.92, -0.2)} ${P(polar(cx, cy, rr, a + twist))}` +
+        `C${at(0.78, 0.28)} ${at(0.5, 0.55)} ${P(polar(cx, cy, r * s * 0.4, a + step / 2))}`;
+    });
+    return path(`${d}z`, fill(c));
+  };
+  return layer(1, FIRE_D, 8) + layer(0.78, FIRE, 6) + layer(0.54, FIRE_L, 4) + circ(cx, cy, r * 0.26, fill(HOT));
+}
+
+// a flame seen from the side, its foot at x, y: the same layers, rising h units
+const TONGUE = 'M0 0C-.34 0-.42-.32-.28-.55C-.24-.42-.14-.4-.12-.47C-.16-.68-.02-.85.08-1C.06-.82.3-.72.32-.45C.42-.3.36 0 0 0z';
+const flame = (x, y, h) => [[1, FIRE_D], [0.74, FIRE], [0.5, FIRE_L], [0.27, HOT]]
+  .map(([k, c]) => path(TONGUE, `fill="${c}" transform="translate(${x} ${r1(y - (1 - k) * h * 0.1)}) scale(${r1(h * k)})"`)).join('');
+
+// glowing sparks thrown up round a fire
+function sparks(cx, cy, r0, r2, n, seed) {
+  const R = rng(seed);
+  let out = '';
+  for (let i = 0; i < n; i++) { const [x, y] = polar(cx, cy, r0 + R() * (r2 - r0), R() * 360); out += circ(x, y, 0.8 + R() * 0.9, `fill="${R() < 0.5 ? FIRE_L : HOT}"`); }
+  return out;
+}
+
+function campfire() {
+  const cx = 50, cy = 50, T = rng(13);
+  let ring = '', logs = '', embers = '';
+  for (let i = 0; i < 11; i++) { const [x, y] = polar(cx, cy, 37, i * 32.7 + 12); ring += rock(x, y, 8 + (i % 3) * 1.1, 40 + i, { n: 6, w: 2.4, sh: 1.2 }); }
+  for (let i = 0; i < 12; i++) { const [x, y] = polar(cx, cy, 8 + T() * 16, T() * 360); embers += circ(x, y, 1 + T() * 1.4, fill(T() < 0.5 ? FIRE_D : FIRE)); }
+  // four logs laid like spokes: bark, a sawn end outwards, charred and glowing where they meet
+  for (const a of [20, 110, 200, 290]) logs += g(`transform="translate(${cx} ${cy}) rotate(${a})"`,
+    shadow(rect(3, -4.5, 21, 9, 'rx="4.5"'), 1.2) + rect(3, -4.5, 21, 9, `rx="4.5" fill="${WOOD_DD}"`) + line('M9 -2.3H20M11 1H19M8 3H15', WOOD_D, 1.1) +
+    rect(3, -4.5, 9, 9, `rx="4.5" fill="${SOOT}"`) + line('M5 -1.5l3 1-2 2M8 1.5l2 1', FIRE, 1.1) +
+    rect(3, -4.5, 21, 9, `rx="4.5" ${ink(1.8)}`) + ell(23.5, 0, 2.4, 4.3, `fill="${WOOD_L}" stroke="${INK}" stroke-width="1.2"`) + ell(23.5, 0, 1.1, 2.1, ink(0.7, WOOD_D)));
+  return defs(GLOW, radial('ash', [[0, SOOT, 0.9], [0.7, SOOT, 0.55], [1, SOOT, 0]], 0.5, 0.5, 0.5)) +
+    circ(cx, cy, 49, 'fill="url(#gl)"') + circ(cx, cy, 30, 'fill="url(#ash)"') + ring + embers + logs + flames(cx, cy, 26, 3, 8) + sparks(cx, cy, 20, 31, 7, 2);
+}
+
+function brazier() {
+  const cx = 48, cy = 48, T = rng(9);
+  let legs = '', rivets = '', coals = '';
+  // three legs splay out under the bowl, each ending in a round foot
+  for (const a of [90, 210, 330]) {
+    const leg = `M${P(polar(cx, cy, 30, a))}L${P(polar(cx, cy, 43, a))}`, [fx, fy] = polar(cx, cy, 43, a);
+    legs += line(leg, INK, 8) + line(leg, IRON, 5) + circ(fx, fy, 4.2, `fill="${IRON}" stroke="${INK}" stroke-width="1.8"`) + circ(fx - 1.2, fy - 1.2, 1.4, fill(IRON_L));
+  }
+  for (let a = 18; a < 360; a += 36) rivets += rivet(...polar(cx, cy, 33, a), 1.4);
+  // coals heaped in the bowl: dark lumps, the glow showing between them, brightest in the middle
+  for (let i = 0; i < 16; i++) {
+    const d = 5 + T() * 20, [x, y] = polar(cx, cy, d, T() * 360), s = 3 + T() * 3;
+    coals += path(poly(Array.from({ length: 5 }, (_, k) => polar(x, y, s * (0.7 + T() * 0.3), k * 72 + T() * 30))), `fill="${mix(SOOT, '#3e332b', T())}" stroke="${FIRE_D}" stroke-width=".8" opacity="${r1(0.45 + d / 50)}"`);
+  }
+  return defs(GLOW, radial('bowl', [[0, IRON_L], [0.45, IRON], [1, IRON_D]], 0.35, 0.3, 0.8), radial('coal', [[0, HOT], [0.3, FIRE_L], [0.65, FIRE], [1, FIRE_D]], 0.5, 0.5, 0.5)) +
+    circ(cx, cy, 48, 'fill="url(#gl)"') + shadow(circ(cx, cy, 37), 3) + legs +
+    circ(cx, cy, 37, 'fill="url(#bowl)"') + circ(cx, cy, 37, ink(4)) + line(arc(cx, cy, 35, 160, 290), IRON_L, 1.5, 0.8) + rivets +
+    circ(cx, cy, 29, fill(IRON_D)) + circ(cx + 1, cy + 1.3, 27, 'fill="url(#coal)"') + coals + flames(cx, cy, 14, 5, 6) + circ(cx, cy, 29, ink(2)) + sparks(cx, cy, 10, 26, 5, 4);
+}
+
+function torch() {
+  // the torch leans out of a wall ring; its flame rises straight up
+  const at = 'transform="rotate(-25 50 62)"';
+  return defs(GLOW, lin('hdl', [[0, WOOD_LL], [0.45, WOOD], [1, WOOD_DD]], [0, 0, 1, 0])) + circ(40, 30, 34, 'fill="url(#gl)"') +
+    shadow(g(at, rect(46, 50, 8, 42, 'rx="3"') + rect(44, 36, 12, 16, 'rx="3"')), 3) +
+    g(at, rect(46, 50, 8, 42, `rx="3" fill="url(#hdl)"`) + grain(47.5, 52, 5, 38, 7, WOOD_DD, 0.35) + rect(46, 50, 8, 42, `rx="3" ${ink(2.2)}`) +
+      rect(43.5, 72, 13, 5, `rx="2" fill="${IRON}" stroke="${INK}" stroke-width="1.5"`) + // the wall ring
+      rect(44, 36, 12, 16, `rx="3" fill="${SOOT}" stroke="${INK}" stroke-width="2"`) + line('M44 41l12-2M44 46l12-2M44 50l12-2', WOOD_D, 1.3) + // the pitch-soaked wrapping
+      rect(45, 49, 10, 4, `rx="1" fill="${IRON}" stroke="${INK}" stroke-width="1.2"`)) +
+    flame(40, 42, 34) + sparks(40, 22, 14, 24, 5, 6);
+}
+
 const svg = (w, h, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w * 100} ${h * 100}" stroke-linejoin="round" stroke-linecap="round"><defs>${LIGHT}</defs>${body}</svg>`;
 
 const ART = {
@@ -532,9 +609,9 @@ const ART = {
   altar: [2, 1, 'Altar', altar()],
   coffin: [1, 2, 'Coffin', coffin()],
   well: [1, 1, 'Well', well()],
-  campfire: [1, 1, 'Campfire', `<g stroke="${INK}" stroke-width="3">${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<circle cx="${50 + Math.cos((a * Math.PI) / 180) * 34}" cy="${50 + Math.sin((a * Math.PI) / 180) * 34}" r="9" fill="${STONE}"/>`).join('')}</g><path d="M30 60l40-20M30 40l40 20" stroke="${WOOD_D}" stroke-width="8" stroke-linecap="round"/><path d="M50 26q16 14 8 28 10-4 6-14 10 14-2 26-14 8-26-2-10-10 0-26 4 8 10 8-4-12 14-20z" fill="${FIRE}" stroke="${FIRE_D}" stroke-width="2"/><path d="M50 44q8 6 2 14-8 2-8-6z" fill="${FIRE_L}"/>`, { bright: 20, dim: 20 }],
-  brazier: [1, 1, 'Brazier', `<circle cx="50" cy="50" r="38" fill="${IRON}" stroke="${INK}" stroke-width="5"/><circle cx="50" cy="50" r="28" fill="#2a2420"/><circle cx="50" cy="50" r="22" fill="${FIRE_D}"/><circle cx="50" cy="50" r="15" fill="${FIRE}"/><circle cx="47" cy="47" r="7" fill="${FIRE_L}"/>`, { bright: 10, dim: 10 }],
-  torch: [1, 1, 'Torch', `<path d="M50 88V48" stroke="${WOOD_D}" stroke-width="10" stroke-linecap="round"/><path d="M50 14q14 14 6 26 6 0 4-8 6 12-10 18-16-2-14-16 2 6 6 6-6-12 8-26z" fill="${FIRE}" stroke="${FIRE_D}" stroke-width="2"/><path d="M50 34q5 4 1 10-6 0-5-6z" fill="${FIRE_L}"/>`, { bright: 20, dim: 20 }],
+  campfire: [1, 1, 'Campfire', campfire(), { bright: 20, dim: 20 }],
+  brazier: [1, 1, 'Brazier', brazier(), { bright: 10, dim: 10 }],
+  torch: [1, 1, 'Torch', torch(), { bright: 20, dim: 20 }],
   tree: [2, 2, 'Tree', `<circle cx="100" cy="100" r="86" fill="${LEAF_D}"/><circle cx="72" cy="78" r="44" fill="${LEAF}"/><circle cx="128" cy="84" r="46" fill="${LEAF}"/><circle cx="96" cy="130" r="48" fill="${LEAF}"/><circle cx="84" cy="70" r="20" fill="${LEAF_L}"/><circle cx="132" cy="76" r="16" fill="${LEAF_L}"/><circle cx="100" cy="100" r="86" fill="none" stroke="${INK}" stroke-width="5"/>`],
   bush: [1, 1, 'Bush', `<circle cx="36" cy="44" r="24" fill="${LEAF}" stroke="${INK}" stroke-width="4"/><circle cx="62" cy="40" r="22" fill="${LEAF}" stroke="${INK}" stroke-width="4"/><circle cx="52" cy="64" r="26" fill="${LEAF_D}" stroke="${INK}" stroke-width="4"/><circle cx="44" cy="40" r="8" fill="${LEAF_L}"/>`],
   tent: [2, 2, 'Tent', `<rect x="14" y="14" width="172" height="172" rx="6" fill="${CANVAS}" stroke="${INK}" stroke-width="5"/><path d="M14 14L100 100 186 14M14 186L100 100 186 186" stroke="${CANVAS_D}" stroke-width="4" fill="none"/><path d="M100 14v172" stroke="${WOOD_D}" stroke-width="7"/><path d="M14 14L100 100 14 186z" fill="${CANVAS_D}" opacity=".45"/>`],
