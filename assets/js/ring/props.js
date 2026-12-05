@@ -121,6 +121,27 @@ function block(x, y, w, h, b, tone, hi = STONE_LL, lo = STONE_DD) {
     path(poly([[x, Y], [X, Y], [X - b, Y - b], [x + b, Y - b]]), fill(mix(tone, lo, 0.6)));
 }
 
+// a faceted rock: a flat top with sloped facets round it, each shaded by how squarely it faces the light;
+// `over` is drawn clipped to the rock (moss, cracks) and needs a clip `id`
+function rock(cx, cy, r, seed, { n = 7, tone = STONE, squash = 0.9, w = 3.5, sh = r * 0.12, over = '', id = '' } = {}) {
+  const R = rng(seed), off = R() * 360, outer = [], inner = [];
+  for (let i = 0; i < n; i++) {
+    const a = off + ((i + (R() - 0.5) * 0.5) / n) * 360, ro = r * (0.8 + R() * 0.2), ri = ro * (0.42 + R() * 0.16);
+    outer.push([cx + Math.cos(rad(a)) * ro, cy + Math.sin(rad(a)) * ro * squash]);
+    inner.push([cx - r * 0.1 + Math.cos(rad(a)) * ri, cy - r * 0.12 + Math.sin(rad(a)) * ri * squash]);
+  }
+  let facets = '', edges = '';
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n, [ax, ay] = outer[i], [bx, by] = outer[j], len = Math.hypot(bx - ax, by - ay) || 1;
+    const lit = (0.8 * (bx - ax) - 0.6 * (by - ay)) / len; // how much this facet faces the light (up and to the left)
+    facets += path(poly([outer[i], outer[j], inner[j], inner[i]]), fill(lit > 0 ? mix(tone, STONE_LL, lit * 0.75) : mix(tone, STONE_DD, -lit * 0.85)));
+    edges += `M${P(inner[i])}L${P(outer[i])}`;
+  }
+  const out = poly(outer), seam = mix(INK, tone, 0.45);
+  return (sh ? shadow(path(out), sh) : '') + facets + path(poly(inner), fill(mix(tone, STONE_LL, 0.3))) + line(edges, seam, 1.1) + path(poly(inner), ink(1.1, seam)) +
+    (over ? defs(`<clipPath id="${id}">${path(out)}</clipPath>`) + g(`clip-path="url(#${id})"`, over) : '') + path(out, ink(w));
+}
+
 /* ---------- containers ---------- */
 
 function crate() {
@@ -370,6 +391,122 @@ function ladder() {
       rungs.map((ry) => ell(rx + 5, ry, 2.2, 2.6, fill(WOOD_DD)) + ell(rx + 4.4, ry - 0.6, 0.9, 1.1, fill(WOOD_L))).join('')).join(''); // the rungs' wedged ends
 }
 
+/* ---------- stone ---------- */
+
+function boulder() {
+  const R = rng(4);
+  // a patch of moss on the north face, and a couple of cracks
+  const moss = path(scallop(31, 27, 12, 7, R), `fill="${LEAF_D}" opacity=".85"`) + path(scallop(29, 25, 8, 6, R), `fill="${LEAF}" opacity=".9"`) +
+    path(scallop(19, 40, 6, 6, R), `fill="${LEAF_D}" opacity=".8"`) + [[27, 22], [32, 25], [29, 28], [18, 39]].map(([x, y]) => circ(x, y, 1.2, fill(LEAF_L))).join('') +
+    line('M49 37l5 9-3 7 4 6M64 30l4 6', mix(INK, STONE, 0.4), 1.3);
+  return rock(87, 88, 7, 11, { n: 6, w: 2.5, sh: 2 }) + rock(47, 46, 44, 5, { n: 8, w: 4.5, sh: 5, over: moss, id: 'moss' });
+}
+
+function rubble() {
+  const R = rng(17);
+  let grit = '';
+  for (let i = 0; i < 24; i++) grit += circ(8 + R() * 84, 8 + R() * 84, 0.8 + R() * 1.4, fill(R() < 0.5 ? STONE_D : STONE_L));
+  // a broken block of dressed stone among the rocks
+  const slab = g('transform="rotate(14 64 70)"', shadow(rect(50, 60, 30, 20), 2) + block(50, 60, 30, 20, 4, STONE_L) + rect(50, 60, 30, 20, ink(2.6)) + line('M58 60l3 8-2 6', STONE_D, 1.2));
+  return grit + rock(30, 30, 19, 21) + rock(70, 26, 14, 22, { n: 6, tone: STONE_L }) + rock(52, 48, 8, 25, { n: 5, tone: STONE_L, w: 2.5 }) +
+    rock(26, 70, 16, 23, { n: 6, tone: STONE_D }) + slab + rock(85, 46, 6, 26, { n: 5, w: 2 }) + rock(12, 90, 5, 27, { n: 5, w: 2 }) + rock(44, 89, 6, 28, { n: 5, w: 2 });
+}
+
+function pillar() {
+  const cx = 47, cy = 46, R = 30;
+  // faint grooves of the fluting round the shaft's edge
+  let flutes = '';
+  for (let a = 9; a < 360; a += 18) flutes += `M${P(polar(cx, cy, R - 5, a))}L${P(polar(cx, cy, R - 0.5, a))}`;
+  return defs(radial('col', [[0, STONE_LL], [0.5, STONE_L], [0.85, STONE], [1, STONE_D]], 0.38, 0.34, 0.75)) +
+    shadow(rect(5, 4, 84, 84), 3) + block(5, 4, 84, 84, 9, STONE) + rect(14, 13, 66, 66, ink(1.2, mix(INK, STONE, 0.4))) + rect(5, 4, 84, 84, ink(4)) + // the plinth
+    shadow(circ(cx, cy, R + 6), 2) + circ(cx, cy, R + 6, 'fill="url(#col)"') + circ(cx, cy, R + 6, ink(2.2)) + // the base moulding
+    shadow(circ(cx, cy, R), 3.5) + circ(cx, cy, R, 'fill="url(#col)"') + line(flutes, STONE_D, 1.4, 0.35) +
+    line(arc(cx, cy, R - 4, 165, 285), STONE_LL, 2.5, 0.6) + circ(cx, cy, R, ink(3.2));
+}
+
+function wall() {
+  // three courses of stones, joints staggered; each stone bevelled (no wash over the whole cell, so walls tile cleanly)
+  const R = rng(31), courses = [[0, 33, [0, 38, 74, 100]], [33, 34, [0, 20, 60, 100]], [67, 33, [0, 42, 82, 100]]];
+  let stones = '';
+  for (const [y, h, xs] of courses) for (let i = 0; i < xs.length - 1; i++) {
+    stones += block(xs[i] + 1.4, y + 1.4, xs[i + 1] - xs[i] - 2.8, h - 2.8, 4.5, mix(STONE, R() < 0.5 ? STONE_L : STONE_D, R() * 0.55));
+  }
+  return rect(0, 0, 100, 100, fill(STONE_DD)) + stones + line('M50 9l3 7-2 6M13 45l6 3M70 79l5-4 4 6M89 40l-4 8', mix(INK, STONE, 0.35), 1.2, 0.8) + rect(1.5, 1.5, 97, 97, ink(3));
+}
+
+function statue() {
+  // a robed figure standing on a stepped plinth, both hands on a sword planted point-down before it (drawn upright:
+  // a figure seen straight from above does not read at table sizes)
+  const robe = 'M37 40C40 37 43 36 47 36C51 36 54 37 57 40C60 46 61 52 61 58L66 79C59 83 35 83 28 79L33 58C33 52 34 46 37 40z';
+  const arms = 'M37 41C33 45 32 51 34 56L44 57V53L39 51C38 47 38 44 39 41zM57 41C61 45 62 51 60 56L50 57V53L55 51C56 47 56 44 55 41z';
+  const blade = 'M45 60h4v18l-2 4-2-4z', stone = `fill="url(#fig)" stroke="${INK}" stroke-width="2"`;
+  return defs(radial('fig', [[0, '#e2ddd2'], [0.5, STONE_LL], [1, STONE_L]], 0.35, 0.3, 0.8)) +
+    shadow(rect(5, 4, 84, 84), 3) + block(5, 4, 84, 84, 8, STONE_D, STONE_L, STONE_DD) + rect(5, 4, 84, 84, ink(4)) + // the plinth
+    block(19, 70, 56, 13, 3, STONE, STONE_LL, STONE_DD) + rect(19, 70, 56, 13, ink(2)) + // the step it stands on
+    shadow(circ(47, 27, 8.5) + path(robe) + path(arms), 4.5) +
+    path(robe, stone) + line('M39 60Q38 70 35 79M55 60Q56 70 59 79M42 62Q42 72 41 80M52 62Q52 72 53 80', STONE_D, 1.2, 0.8) + // the robe and its folds
+    path(blade, `fill="${STONE_LL}" stroke="${INK}" stroke-width="1.6"`) + path(arms, stone) +
+    rect(38, 56.5, 18, 3.4, `rx="1.5" ${stone}`) + ell(47, 54.5, 4.6, 3.2, stone) + circ(47, 50, 2.3, stone) + // crossguard, hands, pommel
+    circ(47, 27, 8.5, stone) + line('M39.5 25q7.5-7 15 0', STONE_D, 1.2) + line('M42 38q5 3 10 0', STONE_D, 1.1, 0.8); // head, hair, collar
+}
+
+function altar() {
+  const x = 8, y = 14, w = 178, h = 68, slab = rect(x, y, w, h);
+  let fringe = '';
+  for (let fx = 79; fx <= 116; fx += 3.2) fringe += `M${r1(fx)} 11V7M${r1(fx)} 85V89`;
+  // a cross pattée stitched in gold on the runner
+  const cross = poly([[-3, -3], [-6, -15], [6, -15], [3, -3], [15, -6], [15, 6], [3, 3], [6, 15], [-6, 15], [-3, 3], [-15, 6], [-15, -6]].map(([px, py]) => [97 + px, 48 + py]));
+  return defs(lin('cl', [[0, CLOTH_L], [0.5, CLOTH], [1, CLOTH_D]], [0, 0, 1, 0]), BRASS) +
+    shadow(slab, 4) + block(x, y, w, h, 7, STONE_L) + rect(x + 7, y + 7, w - 14, h - 14, ink(1.2, mix(INK, STONE_L, 0.4))) + rect(x, y, w, h, ink(4.5)) +
+    // the runner hangs over the back and front edges, fringed at both ends
+    line(fringe, GOLD, 1.4) + shadow(rect(77, 11, 40, 74), 1.5) + rect(77, 11, 40, 74, 'fill="url(#cl)"') + line('M81 11V85M113 11V85', GOLD, 1.5) +
+    line('M77 14.5H117M77 81.5H117', CLOTH_D, 1.4, 0.8) + rect(77, 11, 40, 74, ink(2)) +
+    path(cross, `fill="url(#brass)" stroke="${GOLD_D}" stroke-width="1"`) + candle(36, 48) + candle(158, 48);
+}
+
+function coffin() {
+  const outer = poly([[31, 6], [65, 6], [84, 48], [76, 190], [20, 190], [12, 48]]);
+  const lid = poly([[34.5, 12.5], [61.5, 12.5], [77.5, 49.5], [70.5, 183.5], [25.5, 183.5], [18.5, 49.5]]);
+  const cross = 'M44 40h8v18h14v8H52v40h-8V66H30v-8h14z';
+  // iron loop handles on the sides (sweep 0 bulges left, 1 right)
+  const handle = (x, y, s) => { const d = `M${x} ${y - 6}A6 6 0 0 ${s} ${x} ${y + 6}`; return path(d, ink(4.6)) + path(d, ink(2.4, IRON)); };
+  let nails = '';
+  for (const [x, y] of [[33, 9.5], [48, 9.5], [63, 9.5], [16, 49], [80, 49], [21.5, 120], [74.5, 120], [23, 186.5], [48, 186.5], [73, 186.5]]) nails += rivet(x, y, 1.3);
+  return shadow(path(outer), 4.5) + handle(14.5, 92, 0) + handle(17.5, 146, 0) + handle(81.5, 92, 1) + handle(78.5, 146, 1) +
+    path(outer, fill(WOOD_D)) + lit(path(outer)) + defs(`<clipPath id="lid">${path(lid)}</clipPath>`) +
+    g('clip-path="url(#lid)"', boards(18, 12, 60, 172, 3, 50, 'v', [WOOD_D, mix(WOOD_D, WOOD, 0.35), mix(WOOD_D, WOOD_DD, 0.3)]) + lit(path(lid))) +
+    path(lid, ink(1.6)) + nails + shadow(path(cross), 1.5) + path(cross, fill(WOOD_L)) + lit(path(cross)) + path(cross, ink(1.5)) + path(outer, ink(4.5));
+}
+
+function bucket(cx, cy) {
+  return shadow(circ(cx, cy, 8), 2) + circ(cx, cy, 8, `fill="${WOOD}" stroke="${INK}" stroke-width="2"`) + circ(cx, cy, 6.6, ink(1.4, IRON)) +
+    circ(cx, cy, 5.4, fill(WATER)) + circ(cx - 1.5, cy - 1.5, 1.6, `fill="${WATER_L}" opacity=".7"`) + line(`M${cx - 8} ${cy - 2.5}L${cx + 8} ${cy + 2.5}`, IRON_D, 1.6);
+}
+
+function well() {
+  const cx = 46, cy = 47, R = 41, r = 25, T = rng(8);
+  let stones = '';
+  for (let i = 0; i < 12; i++) {
+    const a0 = i * 30 + 1.6, a1 = (i + 1) * 30 - 1.6, faces = Math.cos(rad((a0 + a1) / 2 - 233)); // +1 when the stone's outer face looks to the light
+    stones += path(ringSeg(cx, cy, r + 1.5, R - 1.5, a0, a1), fill(mix(STONE, T() < 0.5 ? STONE_L : STONE_D, T() * 0.5))) +
+      line(arc(cx, cy, R - 3, a0 + 1, a1 - 1), faces > 0 ? STONE_LL : STONE_DD, 2, r1(Math.abs(faces) * 0.8)) +
+      line(arc(cx, cy, r + 3, a0 + 1, a1 - 1), faces > 0 ? STONE_DD : STONE_LL, 1.6, r1(Math.abs(faces) * 0.6));
+  }
+  const by = cy - 4.5, beam = rect(3, by, 86, 9), posts = rect(1, cy - 7, 12, 14) + rect(79, cy - 7, 12, 14);
+  let rope = '';
+  for (let x = 38; x < 58; x += 3) rope += `M${x} ${cy - 7}l-2 14`;
+  return defs(radial('wat', [[0, WATER_L], [0.45, WATER], [1, WATER_D]], 0.55, 0.6, 0.6), `<clipPath id="shaft">${circ(cx, cy, r)}</clipPath>`) +
+    shadow(circ(cx, cy, R), 3) + circ(cx, cy, R, fill(STONE_DD)) + stones + litRound(circ(cx, cy, R)) + circ(cx, cy, R, ink(4.5)) +
+    // the water far down the shaft, the rim's shadow across its upper left
+    circ(cx, cy, r, fill(WATER_D)) + g('clip-path="url(#shaft)"', circ(cx + 4, cy + 5, r, 'fill="url(#wat)"') + ell(cx + 5, cy + 9, 8, 4, ink(1, WATER_L)) + ell(cx + 5, cy + 9, 13, 7, `${ink(0.8, WATER_L)} opacity=".5"`)) +
+    circ(cx, cy, r, ink(2.5)) +
+    // two posts and a beam across, with the rope wound on a drum and a crank at the end
+    shadow(beam + posts, 3) + block(1, cy - 7, 12, 14, 2.5, WOOD, WOOD_LL, WOOD_DD) + block(79, cy - 7, 12, 14, 2.5, WOOD, WOOD_LL, WOOD_DD) + rect(1, cy - 7, 12, 14, ink(2)) + rect(79, cy - 7, 12, 14, ink(2)) +
+    board(3, by, 86, 9, WOOD_L, 91) + rect(3, by, 86, 9, ink(2.4)) +
+    rect(36, cy - 7, 22, 14, `rx="3" fill="${ROPE}"`) + line(rope, mix(ROPE, WOOD_D, 0.5), 1.1) + rect(36, cy - 7, 22, 14, `rx="3" ${ink(1.8)}`) +
+    path(`M89 ${cy}H96V${cy + 10}`, ink(4.4)) + path(`M89 ${cy}H96V${cy + 10}`, ink(2.4, IRON)) + bucket(68, 74);
+}
+
 const svg = (w, h, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w * 100} ${h * 100}" stroke-linejoin="round" stroke-linecap="round"><defs>${LIGHT}</defs>${body}</svg>`;
 
 const ART = {
@@ -387,14 +524,14 @@ const ART = {
   door: [1, 1, 'Door', door()],
   trapdoor: [1, 1, 'Trapdoor', trapdoor()],
   ladder: [1, 1, 'Ladder', ladder()],
-  boulder: [1, 1, 'Boulder', `<path d="M18 58L12 38 28 18 54 12 78 22 90 46 84 72 62 88 34 86z" fill="${STONE}" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/><path d="M30 30l18 6 8 18M60 26l10 16M40 64l18 8" stroke="${STONE_D}" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M30 24l20-6" stroke="${STONE_L}" stroke-width="4" stroke-linecap="round"/>`],
-  rubble: [1, 1, 'Rubble', `<g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M14 30l14-12 16 8-4 16-18 2z" fill="${STONE}"/><path d="M52 18l20 2 6 16-14 8-12-8z" fill="${STONE_L}"/><path d="M24 62l18-4 10 14-10 14-18-6z" fill="${STONE_D}"/><path d="M60 54l18-2 10 16-10 16-16-6z" fill="${STONE}"/><path d="M46 44l8-2 4 8-8 4z" fill="${STONE_L}"/></g>`],
-  pillar: [1, 1, 'Pillar', `<rect x="10" y="10" width="80" height="80" rx="4" fill="${STONE_D}" stroke="${INK}" stroke-width="4"/><circle cx="50" cy="50" r="32" fill="${STONE_L}" stroke="${INK}" stroke-width="4"/><circle cx="50" cy="50" r="22" fill="none" stroke="${STONE}" stroke-width="4" stroke-dasharray="6 5"/>`],
-  wall: [1, 1, 'Stone wall', `<rect x="2" y="2" width="96" height="96" fill="${STONE}" stroke="${INK}" stroke-width="4"/><path d="M2 34h96M2 66h96M34 2v32M74 2v32M18 34v32M58 34v32M40 66v32M82 66v32" stroke="${STONE_D}" stroke-width="4"/>`],
-  statue: [1, 1, 'Statue', `<rect x="8" y="8" width="84" height="84" rx="3" fill="${STONE_D}" stroke="${INK}" stroke-width="4"/><rect x="18" y="18" width="64" height="64" rx="2" fill="${STONE}" stroke="${INK}" stroke-width="2"/><circle cx="50" cy="40" r="11" fill="${STONE_L}" stroke="${INK}" stroke-width="3"/><path d="M30 72q20-26 40 0z" fill="${STONE_L}" stroke="${INK}" stroke-width="3"/>`],
-  altar: [2, 1, 'Altar', `<rect x="10" y="16" width="180" height="68" rx="4" fill="${STONE_L}" stroke="${INK}" stroke-width="5"/><rect x="70" y="16" width="60" height="68" fill="${CLOTH}" stroke="${INK}" stroke-width="2"/><circle cx="40" cy="50" r="8" fill="${FIRE_L}" stroke="${FIRE_D}" stroke-width="3"/><circle cx="160" cy="50" r="8" fill="${FIRE_L}" stroke="${FIRE_D}" stroke-width="3"/><path d="M100 34v32M88 46h24" stroke="#c8a24a" stroke-width="4"/>`],
-  coffin: [1, 2, 'Coffin', `<path d="M30 8h40l16 40-6 144H20l-6-144z" fill="${WOOD_D}" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/><path d="M50 40v80M34 64h32" stroke="${WOOD_L}" stroke-width="5"/>`],
-  well: [1, 1, 'Well', `<circle cx="50" cy="50" r="42" fill="${STONE}" stroke="${INK}" stroke-width="5"/><circle cx="50" cy="50" r="26" fill="${WATER}" stroke="${STONE_D}" stroke-width="5"/><path d="M8 50h84" stroke="${WOOD_D}" stroke-width="7"/><circle cx="50" cy="50" r="6" fill="${WOOD}" stroke="${INK}" stroke-width="2"/>`],
+  boulder: [1, 1, 'Boulder', boulder()],
+  rubble: [1, 1, 'Rubble', rubble()],
+  pillar: [1, 1, 'Pillar', pillar()],
+  wall: [1, 1, 'Stone wall', wall()],
+  statue: [1, 1, 'Statue', statue()],
+  altar: [2, 1, 'Altar', altar()],
+  coffin: [1, 2, 'Coffin', coffin()],
+  well: [1, 1, 'Well', well()],
   campfire: [1, 1, 'Campfire', `<g stroke="${INK}" stroke-width="3">${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<circle cx="${50 + Math.cos((a * Math.PI) / 180) * 34}" cy="${50 + Math.sin((a * Math.PI) / 180) * 34}" r="9" fill="${STONE}"/>`).join('')}</g><path d="M30 60l40-20M30 40l40 20" stroke="${WOOD_D}" stroke-width="8" stroke-linecap="round"/><path d="M50 26q16 14 8 28 10-4 6-14 10 14-2 26-14 8-26-2-10-10 0-26 4 8 10 8-4-12 14-20z" fill="${FIRE}" stroke="${FIRE_D}" stroke-width="2"/><path d="M50 44q8 6 2 14-8 2-8-6z" fill="${FIRE_L}"/>`, { bright: 20, dim: 20 }],
   brazier: [1, 1, 'Brazier', `<circle cx="50" cy="50" r="38" fill="${IRON}" stroke="${INK}" stroke-width="5"/><circle cx="50" cy="50" r="28" fill="#2a2420"/><circle cx="50" cy="50" r="22" fill="${FIRE_D}"/><circle cx="50" cy="50" r="15" fill="${FIRE}"/><circle cx="47" cy="47" r="7" fill="${FIRE_L}"/>`, { bright: 10, dim: 10 }],
   torch: [1, 1, 'Torch', `<path d="M50 88V48" stroke="${WOOD_D}" stroke-width="10" stroke-linecap="round"/><path d="M50 14q14 14 6 26 6 0 4-8 6 12-10 18-16-2-14-16 2 6 6 6-6-12 8-26z" fill="${FIRE}" stroke="${FIRE_D}" stroke-width="2"/><path d="M50 34q5 4 1 10-6 0-5-6z" fill="${FIRE_L}"/>`, { bright: 20, dim: 20 }],
