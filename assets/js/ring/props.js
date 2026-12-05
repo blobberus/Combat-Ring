@@ -584,6 +584,34 @@ function torch() {
     flame(40, 42, 34) + sparks(40, 22, 14, 24, 5, 6);
 }
 
+/* ---------- nature ---------- */
+
+// a leafy crown seen from above: an inked, lobed silhouette, then clumps of leaves, each lit on its upper left
+// with a darker crescent under it, the highest clump last
+function crown(cx, cy, r, seed, ring, inner) {
+  const R = rng(seed), clumps = [];
+  for (let i = 0; i < ring; i++) clumps.push([...polar(cx, cy, r * 0.6, (i / ring) * 360 + R() * 20), r * (0.36 + R() * 0.06)]);
+  for (let i = 0; i < inner; i++) clumps.push([...polar(cx - r * 0.06, cy - r * 0.08, r * 0.28, (i / inner) * 360 + 30 + R() * 30), r * (0.3 + R() * 0.05)]);
+  clumps.push([cx - r * 0.1, cy - r * 0.12, r * 0.28]);
+  const shapes = clumps.map(([x, y, q]) => scallop(x, y, q, 7, R));
+  const blob = shapes.slice(0, ring).map((d) => path(d)).join('') + circ(cx, cy, r * 0.62);
+  let leaves = '';
+  shapes.forEach((d, i) => {
+    const [x, y, q] = clumps[i];
+    leaves += path(d, `fill="${LEAF_DD}" opacity=".7" transform="translate(${r1(q * 0.12)} ${r1(q * 0.16)})"`) + path(d, `fill="url(#${i < ring ? 'lo' : 'lf'})"`); // the outer ring sits lower, in more shade
+    for (let j = 0; j < 4; j++) {
+      const [lx, ly] = polar(x, y, q * (0.3 + R() * 0.4), 190 + R() * 80);
+      leaves += ell(lx, ly, q * 0.13, q * 0.07, `fill="${LEAF_LL}" opacity=".75" transform="rotate(${r1(R() * 180)} ${r1(lx)} ${r1(ly)})"`);
+    }
+  });
+  return defs(radial('lf', [[0, LEAF_LL], [0.3, LEAF_L], [0.65, LEAF], [1, LEAF_D]], 0.33, 0.28, 0.72),
+    radial('lo', [[0, LEAF_L], [0.35, LEAF], [0.75, LEAF_D], [1, mix(LEAF_D, LEAF_DD, 0.5)]], 0.33, 0.28, 0.72), `<clipPath id="crown">${blob}</clipPath>`) +
+    shadow(blob, r * 0.09) + g(`fill="${INK}" stroke="${INK}" stroke-width="${r1(r * 0.11)}"`, blob) + g(fill(LEAF_D), blob) + g('clip-path="url(#crown)"', leaves);
+}
+
+const tree = () => crown(95, 95, 76, 3, 10, 5);
+const bush = () => crown(47, 47, 36, 9, 7, 3);
+
 const svg = (w, h, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w * 100} ${h * 100}" stroke-linejoin="round" stroke-linecap="round"><defs>${LIGHT}</defs>${body}</svg>`;
 
 const ART = {
@@ -612,8 +640,8 @@ const ART = {
   campfire: [1, 1, 'Campfire', campfire(), { bright: 20, dim: 20 }],
   brazier: [1, 1, 'Brazier', brazier(), { bright: 10, dim: 10 }],
   torch: [1, 1, 'Torch', torch(), { bright: 20, dim: 20 }],
-  tree: [2, 2, 'Tree', `<circle cx="100" cy="100" r="86" fill="${LEAF_D}"/><circle cx="72" cy="78" r="44" fill="${LEAF}"/><circle cx="128" cy="84" r="46" fill="${LEAF}"/><circle cx="96" cy="130" r="48" fill="${LEAF}"/><circle cx="84" cy="70" r="20" fill="${LEAF_L}"/><circle cx="132" cy="76" r="16" fill="${LEAF_L}"/><circle cx="100" cy="100" r="86" fill="none" stroke="${INK}" stroke-width="5"/>`],
-  bush: [1, 1, 'Bush', `<circle cx="36" cy="44" r="24" fill="${LEAF}" stroke="${INK}" stroke-width="4"/><circle cx="62" cy="40" r="22" fill="${LEAF}" stroke="${INK}" stroke-width="4"/><circle cx="52" cy="64" r="26" fill="${LEAF_D}" stroke="${INK}" stroke-width="4"/><circle cx="44" cy="40" r="8" fill="${LEAF_L}"/>`],
+  tree: [2, 2, 'Tree', tree()],
+  bush: [1, 1, 'Bush', bush()],
   tent: [2, 2, 'Tent', `<rect x="14" y="14" width="172" height="172" rx="6" fill="${CANVAS}" stroke="${INK}" stroke-width="5"/><path d="M14 14L100 100 186 14M14 186L100 100 186 186" stroke="${CANVAS_D}" stroke-width="4" fill="none"/><path d="M100 14v172" stroke="${WOOD_D}" stroke-width="7"/><path d="M14 14L100 100 14 186z" fill="${CANVAS_D}" opacity=".45"/>`],
   rug: [2, 3, 'Rug', rug()],
   rowboat: [1, 3, 'Rowboat', `<path d="M50 6Q92 60 88 200Q86 270 50 294Q14 270 12 200Q8 60 50 6z" fill="${WOOD}" stroke="${INK}" stroke-width="5"/><path d="M50 18Q80 70 78 200Q76 258 50 280Q24 258 22 200Q20 70 50 18z" fill="${WOOD_D}"/><path d="M20 110h60M18 190h64" stroke="${WOOD_L}" stroke-width="12"/><path d="M12 150h-10M88 150h10" stroke="${WOOD_D}" stroke-width="6" stroke-linecap="round"/>`],
