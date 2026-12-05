@@ -612,6 +612,102 @@ function crown(cx, cy, r, seed, ring, inner) {
 const tree = () => crown(95, 95, 76, 3, 10, 5);
 const bush = () => crown(47, 47, 36, 9, 7, 3);
 
+/* ---------- travel ---------- */
+
+// a round pole from one point to another: ink, wood, a lit streak on the side facing the light, shade on the other
+function pole(x1, y1, x2, y2, w, tone = WOOD) {
+  const len = Math.hypot(x2 - x1, y2 - y1), nx = (y2 - y1) / len, ny = -(x2 - x1) / len, s = nx * -0.6 + ny * -0.8 > 0 ? 1 : -1;
+  const ox = nx * s * w * 0.22, oy = ny * s * w * 0.22, seg = (dx, dy) => `M${P([x1 + dx, y1 + dy])}L${P([x2 + dx, y2 + dy])}`;
+  return line(seg(0, 0), INK, w + 3) + line(seg(0, 0), tone, w) + line(seg(ox, oy), WOOD_LL, r1(w * 0.28), 0.8) + line(seg(-ox, -oy), WOOD_DD, r1(w * 0.25), 0.5);
+}
+
+// a wooden wheel seen from above: the felloe with its iron tyre along the middle, and the hub sticking out on the
+// outer side (out: -1 up, 1 down)
+function wheel(x, y, w, h, out) {
+  return shadow(rect(x, y, w, h, 'rx="4"'), 2.5) + rect(x + w / 2 - 4, out < 0 ? y - 3 : y + h - 1, 8, 4, `rx="1.5" fill="${WOOD_D}" stroke="${INK}" stroke-width="1.2"`) +
+    rect(x, y, w, h, `rx="${r1(h * 0.4)}" fill="${WOOD_D}"`) + rect(x + 1.5, y + h * 0.28, w - 3, h * 0.44, `rx="${r1(h * 0.2)}" fill="${IRON}"`) +
+    line(`M${x + 3} ${r1(y + h * 0.36)}H${x + w - 3}`, IRON_L, 1.2, 0.8) + line(`M${x + 3} ${r1(y + 1.4)}H${x + w - 3}`, WOOD_L, 1, 0.6) +
+    rect(x, y, w, h, `rx="${r1(h * 0.4)}" ${ink(2)}`);
+}
+
+function cart() {
+  const x = 20, y = 14, w = 148, h = 72, X = x + w, Y = y + h, f = 8, bed = rect(x, y, w, h, 'rx="3"'), R = rng(5);
+  let straw = '', stakes = '';
+  for (let i = 0; i < 16; i++) straw += `M${P([x + 14 + R() * (w - 28), y + 14 + R() * (h - 28)])}l${P(polar(0, 0, 5 + R() * 5, R() * 180))}`;
+  for (const sx of [50, 94, 138]) for (const sy of [y + 1, Y - 7]) stakes += rect(sx - 3, sy, 6, 6, `fill="${WOOD_L}" stroke="${INK}" stroke-width="1"`); // the side stakes' end grain
+  return wheel(56, 3, 28, 10, -1) + wheel(118, 3, 28, 10, -1) + wheel(56, 87, 28, 10, 1) + wheel(118, 87, 28, 10, 1) +
+    shadow(bed + rect(X, 25, 28, 6) + rect(X, 69, 28, 6), 4) +
+    pole(X - 4, 28, 194, 28, 5.5) + pole(X - 4, 72, 194, 72, 5.5) + pole(192, 28, 192, 72, 4.5) + // the shafts and their handle bar
+    defs(`<clipPath id="bed">${bed}</clipPath>`) +
+    g('clip-path="url(#bed)"', boards(x + f, y + f, w - 2 * f, h - 2 * f, 4, 41) + line(straw, GOLD_L, 1.2, 0.7) + line(`M${x + f} ${Y - f}V${y + f}H${X - f}`, SHADOW, 5, 0.35)) +
+    frame(x, y, w, h, f, 42) + stakes + lit(bed) + rect(x, y, w, h, `rx="3" ${ink(4.5)}`);
+}
+
+function wagon() {
+  // the canvas is drawn tight over six hoops and sags between them along both sides
+  const hoops = [34, 74, 114, 154, 194, 232];
+  let top = `M${hoops[0]} 18`, bot = '', ribs = '', gathers = '';
+  for (let i = 1; i < hoops.length; i++) top += `Q${(hoops[i - 1] + hoops[i]) / 2} 23 ${hoops[i]} 18`;
+  for (let i = hoops.length - 1; i > 0; i--) bot += `Q${(hoops[i - 1] + hoops[i]) / 2} 177 ${hoops[i - 1]} 182`;
+  const cover = `${top}C239 40 239 160 232 182${bot}C27 160 27 40 34 18z`;
+  for (const hx of hoops.slice(1, -1)) ribs += rect(hx, 14, 12, 172, 'fill="url(#sag)"') + line(`M${hx} 14V186`, CANVAS_L, 3, 0.9) + line(`M${hx + 2} 14V186`, CANVAS_D, 1.4, 0.8);
+  for (let k = -3; k <= 3; k++) gathers += `M30 ${100 + k * 19}L38 ${100 + k * 13}M236 ${100 + k * 19}L228 ${100 + k * 13}`; // drawn in at both ends
+  const wheels = [44, 186].map((wx) => wheel(wx, 4, 44, 12, -1) + wheel(wx, 184, 44, 12, 1)).join('');
+  return defs(lin('cov', [[0, CANVAS_L], [0.35, CANVAS], [0.75, CANVAS_D], [1, mix(CANVAS_D, WOOD_D, 0.35)]], [0, 0, 0, 1]),
+    lin('sag', [[0, SHADOW, 0.2], [1, SHADOW, 0]], [0, 0, 1, 0]), `<clipPath id="cov">${path(cover)}</clipPath>`) +
+    wheels + shadow(rect(16, 24, 240, 152, 'rx="6"') + path(cover), 6) + pole(254, 84, 296, 84, 6) + pole(254, 116, 296, 116, 6) + // the shafts
+    boards(16, 24, 240, 152, 6, 53) + rect(16, 24, 240, 152, `rx="6" ${ink(4)}`) + // the bed shows at the tail and in front
+    board(240, 32, 12, 136, WOOD_L, 51) + rect(240, 32, 12, 136, ink(2)) + // the driver's bench
+    path(cover, 'fill="url(#cov)"') + g('clip-path="url(#cov)"', ribs) + line(gathers, CANVAS_D, 1.6) + path(cover, ink(4.5));
+}
+
+function tent() {
+  // a ridge tent: the left slope faces the light, the right one is in shade; guy ropes run out to pegs
+  const left = 'M98 14Q62 22 26 22Q31 100 26 178Q62 178 98 186z', right = 'M98 14Q134 22 170 22Q165 100 170 178Q134 178 98 186z';
+  const ties = [[26, 22, 10, 8], [170, 22, 186, 8], [26, 178, 10, 192], [170, 178, 186, 192], [29, 100, 8, 100], [167, 100, 188, 100]];
+  const ropes = ties.map(([a, b, c, d]) => `M${a} ${b}L${c} ${d}`).join(''), pegs = ties.map(([, , c, d]) => rect(c - 2.5, d - 2.5, 5, 5, `fill="${WOOD_DD}" stroke="${INK}" stroke-width="1"`)).join('');
+  const stitch = `fill="none" stroke="${CANVAS_D}" stroke-width="1.2" stroke-dasharray="3 3"`;
+  const roll = 'M78 179Q87 169 95 157'; // the door flap, rolled back and tied
+  return defs(lin('tl', [[0, CANVAS_L], [1, CANVAS]]), lin('tr', [[0, CANVAS_D], [1, mix(CANVAS_D, WOOD_D, 0.3)]])) +
+    line(ropes, INK, 2.6) + line(ropes, ROPE, 1.4) + pegs + shadow(path(left) + path(right), 7) +
+    path(left, 'fill="url(#tl)"') + path(right, 'fill="url(#tr)"') +
+    path('M50 21Q54 100 50 181M74 18Q77 100 74 184', stitch) + path('M146 21Q142 100 146 181M122 18Q119 100 122 184', stitch) + // seams
+    line('M26 22l14 12M170 22l-14 12M26 178l14-12M170 178l-14-12M29 100h14M167 100h-14', CANVAS_D, 1.2, 0.8) + // creases where the ropes pull
+    path('M98 186V158Q91 170 80 181Q90 183 98 186z', fill(SOOT)) + path(left, ink(4)) + path(right, ink(4)) + // the open door
+    line(roll, INK, 7) + line(roll, CANVAS, 4.4) + line(roll, CANVAS_L, 1.4, 0.8) + line('M83 170l5 4', ROPE, 1.8) + line('M97 15V185', CANVAS_L, 1.4, 0.8) + line('M99 15V185', INK, 1.6) + // the ridge
+    circ(98, 11, 3.6, `fill="${WOOD}" stroke="${INK}" stroke-width="1.6"`) + circ(98, 189, 3.6, `fill="${WOOD}" stroke="${INK}" stroke-width="1.6"`);
+}
+
+// the rowboat's outline (k narrows it, i insets its ends): a pointed bow at the top, a flat stern at the bottom
+function hull(k, i = 0) {
+  const c = 48, w = 38 * k, ws = 22 * k;
+  return `M${c} ${6 + i}C${r1(c + w * 0.58)} ${30 + i} ${r1(c + w)} 80 ${r1(c + w)} 150C${r1(c + w)} 220 ${r1(c + w * 0.8)} 268 ${r1(c + ws)} ${290 - i}` +
+    `H${r1(c - ws)}C${r1(c - w * 0.8)} 268 ${r1(c - w)} 220 ${r1(c - w)} 150C${r1(c - w)} 80 ${r1(c - w * 0.58)} ${30 + i} ${c} ${6 + i}z`;
+}
+
+// an oar from its handle to the tip of its blade
+function oar(x1, y1, x2, y2) {
+  const a = Math.atan2(y2 - y1, x2 - x1), bx = x2 - Math.cos(a) * 22, by = y2 - Math.sin(a) * 22, at = `transform="translate(${r1(bx)} ${r1(by)}) rotate(${r1((a * 180) / Math.PI - 90)})"`;
+  return g('transform="translate(2 2.5)" opacity=".25"', line(`M${x1} ${y1}L${r1(bx)} ${r1(by)}`, SHADOW, 6) + ell(0, 0, 6, 23, `${at} fill="${SHADOW}"`)) +
+    pole(x1, y1, bx, by, 4, WOOD_L) + g(at, ell(0, 0, 6, 23, `fill="${WOOD_L}" stroke="${INK}" stroke-width="1.8"`) + line('M0 -20V20', WOOD_D, 1.2) + line('M-2.5 -16V16', WOOD_LL, 1, 0.6));
+}
+
+function rowboat() {
+  const outer = hull(1), inner = hull(0.84, 9);
+  let ribs = '';
+  for (let y = 40; y < 280; y += 18) ribs += `M0 ${y}H100`;
+  const seat = (y, h) => board(0, y, 100, h, WOOD_L, y) + line(`M0 ${y}H100M0 ${y + h}H100`, INK, 1.5);
+  return defs(lin('hin', [[0, SHADOW, 0.4], [0.35, SHADOW, 0], [0.8, HOT, 0], [1, HOT, 0.18]], [0, 0, 1, 0]), `<clipPath id="in">${path(inner)}</clipPath>`) +
+    shadow(path(outer), 4) + path(outer, fill(WOOD_L)) + lit(path(outer)) + path(inner, fill(WOOD)) + // the gunwale, then the hull's inside
+    g('clip-path="url(#in)"', line(hull(0.62, 20) + hull(0.38, 32), WOOD_D, 1.4, 0.7) + line(ribs, WOOD_D, 3, 0.8) + boards(40, 30, 16, 250, 2, 61, 'v') +
+      rect(0, 0, 100, 300, 'fill="url(#hin)"') + // the inside wall nearest the light is in shade
+      shadow(rect(0, 106, 100, 13) + rect(0, 190, 100, 13) + rect(0, 258, 100, 16), 2.5) + seat(106, 13) + seat(190, 13) + seat(258, 16)) +
+    path(inner, ink(2)) + rect(8, 134, 5, 9, `rx="1.5" fill="${IRON}" stroke="${INK}" stroke-width="1.2"`) + rect(83, 134, 5, 9, `rx="1.5" fill="${IRON}" stroke="${INK}" stroke-width="1.2"`) + // oarlocks
+    oar(41, 72, 34, 250) + oar(56, 72, 63, 250) +
+    line('M48 36V15', INK, 3.6) + line('M48 36V15', ROPE, 2) + circ(48, 44, 8, `fill="${ROPE}" stroke="${INK}" stroke-width="1.4"`) + circ(48, 44, 5.2, ink(1, mix(ROPE, WOOD_D, 0.5))) + circ(48, 44, 2.4, ink(1, mix(ROPE, WOOD_D, 0.5))) + // a coil of rope in the bow
+    path(outer, ink(4.5));
+}
+
 const svg = (w, h, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w * 100} ${h * 100}" stroke-linejoin="round" stroke-linecap="round"><defs>${LIGHT}</defs>${body}</svg>`;
 
 const ART = {
@@ -619,8 +715,8 @@ const ART = {
   barrel: [1, 1, 'Barrel', barrel()],
   sacks: [1, 1, 'Sacks', sacks()],
   chest: [1, 1, 'Chest', chest()],
-  cart: [2, 1, 'Cart', `<rect x="58" y="3" width="18" height="94" rx="4" fill="${INK}"/><rect x="124" y="3" width="18" height="94" rx="4" fill="${INK}"/><rect x="26" y="14" width="146" height="72" rx="4" fill="${WOOD}" stroke="${INK}" stroke-width="5"/><path d="M26 38h146M26 62h146" stroke="${WOOD_D}" stroke-width="3"/><path d="M172 30h26M172 70h26" stroke="${WOOD_D}" stroke-width="7" stroke-linecap="round"/><path d="M196 30v40" stroke="${WOOD_D}" stroke-width="5"/>`],
-  wagon: [3, 2, 'Covered wagon', `<rect x="40" y="4" width="34" height="22" rx="5" fill="${INK}"/><rect x="40" y="174" width="34" height="22" rx="5" fill="${INK}"/><rect x="200" y="4" width="34" height="22" rx="5" fill="${INK}"/><rect x="200" y="174" width="34" height="22" rx="5" fill="${INK}"/><rect x="18" y="22" width="238" height="156" rx="10" fill="${WOOD}" stroke="${INK}" stroke-width="5"/><rect x="30" y="30" width="214" height="140" rx="30" fill="${CANVAS}" stroke="${CANVAS_D}" stroke-width="4"/><path d="M72 30v140M114 30v140M156 30v140M198 30v140" stroke="${CANVAS_D}" stroke-width="5"/><path d="M256 80h40M256 120h40" stroke="${WOOD_D}" stroke-width="8" stroke-linecap="round"/>`],
+  cart: [2, 1, 'Cart', cart()],
+  wagon: [3, 2, 'Covered wagon', wagon()],
   table: [2, 1, 'Table', table()],
   roundtable: [2, 2, 'Round table', roundtable()],
   chair: [1, 1, 'Chair', chair()],
@@ -642,9 +738,9 @@ const ART = {
   torch: [1, 1, 'Torch', torch(), { bright: 20, dim: 20 }],
   tree: [2, 2, 'Tree', tree()],
   bush: [1, 1, 'Bush', bush()],
-  tent: [2, 2, 'Tent', `<rect x="14" y="14" width="172" height="172" rx="6" fill="${CANVAS}" stroke="${INK}" stroke-width="5"/><path d="M14 14L100 100 186 14M14 186L100 100 186 186" stroke="${CANVAS_D}" stroke-width="4" fill="none"/><path d="M100 14v172" stroke="${WOOD_D}" stroke-width="7"/><path d="M14 14L100 100 14 186z" fill="${CANVAS_D}" opacity=".45"/>`],
+  tent: [2, 2, 'Tent', tent()],
   rug: [2, 3, 'Rug', rug()],
-  rowboat: [1, 3, 'Rowboat', `<path d="M50 6Q92 60 88 200Q86 270 50 294Q14 270 12 200Q8 60 50 6z" fill="${WOOD}" stroke="${INK}" stroke-width="5"/><path d="M50 18Q80 70 78 200Q76 258 50 280Q24 258 22 200Q20 70 50 18z" fill="${WOOD_D}"/><path d="M20 110h60M18 190h64" stroke="${WOOD_L}" stroke-width="12"/><path d="M12 150h-10M88 150h10" stroke="${WOOD_D}" stroke-width="6" stroke-linecap="round"/>`],
+  rowboat: [1, 3, 'Rowboat', rowboat()],
   anvil: [1, 1, 'Anvil', `<rect x="28" y="60" width="44" height="26" rx="3" fill="${WOOD_D}" stroke="${INK}" stroke-width="4"/><path d="M12 30h54q18 0 26 12-10 6-26 6H62v14H38V48H20q-8-8-8-18z" fill="${IRON}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>`],
 };
 
