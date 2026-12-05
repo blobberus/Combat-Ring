@@ -187,6 +187,138 @@ function chest() {
     path('M40 68h16v10l-8 7-8-7z', `fill="url(#brass)" stroke="${INK}" stroke-width="1.6"`) + circ(48, 74, 1.8, fill(INK)) + rect(47.3, 74, 1.4, 4.5, fill(INK));
 }
 
+/* ---------- furniture ---------- */
+
+const GLOW = radial('gl', [[0, FIRE_L, 0.55], [0.4, FIRE, 0.22], [1, FIRE, 0]], 0.5, 0.5, 0.5);
+
+// small things set on tables: a pewter plate with a loaf, a tankard of ale, a candle, a closed book
+function plate(cx, cy) {
+  return shadow(circ(cx, cy, 12), 1.6) + circ(cx, cy, 12, `fill="${PEWTER}" stroke="${INK}" stroke-width="1.6"`) +
+    circ(cx, cy, 8.4, `fill="${mix(PEWTER, LINEN, 0.3)}" stroke="${mix(PEWTER, INK, 0.45)}" stroke-width="1"`) + litRound(circ(cx, cy, 12)) +
+    g(`transform="translate(${cx} ${cy}) rotate(-25)"`, shadow(ell(0, 0, 6.6, 4.4), 1) + ell(0, 0, 6.6, 4.4, `fill="${WOOD_LL}" stroke="${WOOD_DD}" stroke-width="1.2"`) +
+      line('M-3 -2.4l1.4 4.6M0 -3l1.4 4.8M3 -2.4l1.2 4', WOOD_D, 1.1) + ell(-2, -1.6, 2.4, 1.1, `fill="${HOT}" opacity=".45"`));
+}
+
+function tankard(cx, cy) {
+  const handle = (a) => rect(cx + 6, cy - 2.5, 5.5, 5, `rx="2" ${a}`);
+  return shadow(circ(cx, cy, 7) + handle(''), 1.6) + handle(`fill="${WOOD_D}" stroke="${INK}" stroke-width="1.3"`) +
+    circ(cx, cy, 7, `fill="${WOOD}" stroke="${INK}" stroke-width="1.6"`) + circ(cx, cy, 5.3, fill(WOOD_DD)) + // the rim, and ale inside
+    circ(cx - 0.4, cy - 0.4, 4.3, fill(LINEN)) + circ(cx + 1.3, cy + 0.9, 0.9, fill(CANVAS_D)) + circ(cx - 1.4, cy + 1.6, 0.7, fill(CANVAS_D)) + // foam
+    line(arc(cx, cy, 6.2, 160, 280), WOOD_LL, 1.1, 0.8);
+}
+
+// seen from above a candle flame is a bright dot, with a warm glow round it
+function candle(cx, cy) {
+  return defs(BRASS, GLOW) + circ(cx, cy, 24, 'fill="url(#gl)"') + shadow(circ(cx, cy, 8), 1.5) +
+    circ(cx, cy, 8, `fill="url(#brass)" stroke="${INK}" stroke-width="1.5"`) + path(`M${cx + 2} ${cy + 3}q1.5 2.5 3.5 2.5q-.5-2.5-1-4z`, fill(LINEN)) +
+    circ(cx, cy, 4.4, `fill="${LINEN}" stroke="${mix(INK, LINEN, 0.4)}" stroke-width="1"`) + circ(cx, cy, 2.8, fill(FIRE)) + circ(cx - 0.4, cy - 0.4, 1.5, fill(HOT));
+}
+
+function book(cx, cy, rot, cover = CLOTH) {
+  const at = `transform="translate(${cx} ${cy}) rotate(${rot})"`;
+  return shadow(rect(-12, -9, 24, 18, `rx="1.5" ${at}`), 1.8) + g(at,
+    path('M5 8v6l1.6-1.6 1.6 1.6v-6z', `fill="${GOLD_D}" stroke="${INK}" stroke-width=".8"`) + // the ribbon
+    rect(-12, -9, 24, 18, `rx="1.5" fill="${cover}"`) + rect(-12, -9, 5, 18, `rx="1.5" fill="${mix(cover, INK, 0.35)}"`) +
+    rect(-4.5, -6, 13.5, 12, ink(1, GOLD)) + circ(2.2, 0, 2.2, fill(GOLD)) + lit(rect(-12, -9, 24, 18)) + rect(-12, -9, 24, 18, `rx="1.5" ${ink(1.5)}`));
+}
+
+function table() {
+  const x = 8, y = 10, w = 178, h = 74, e = 12, top = rect(x, y, w, h, 'rx="5"');
+  let pegs = '';
+  for (const py of [y + 14, y + 37, y + 60]) pegs += circ(x + 6, py, 1.7, fill(WOOD_DD)) + circ(x + w - 6, py, 1.7, fill(WOOD_DD));
+  return shadow(top, 5) + defs(`<clipPath id="top">${top}</clipPath>`) +
+    // long boards, held by breadboard ends pegged across the grain
+    g('clip-path="url(#top)"', boards(x + e, y, w - 2 * e, h, 3, 7) + board(x, y, e, h, WOOD, 3) + board(x + w - e, y, e, h, mix(WOOD, WOOD_D, 0.2), 4) +
+      line(`M${x + e} ${y}V${y + h}M${x + w - e} ${y}V${y + h}`, INK, 1.6, 0.8) + pegs) +
+    lit(top) + rect(x, y, w, h, `rx="5" ${ink(4.5)}`) +
+    plate(52, 50) + tankard(80, 28) + tankard(124, 66) + book(152, 42, -10);
+}
+
+function roundtable() {
+  const cx = 96, cy = 96, R = 82, top = circ(cx, cy, R);
+  return shadow(top, 5) + defs(`<clipPath id="top">${top}</clipPath>`) +
+    g('clip-path="url(#top)"', boards(cx - R, cy - R, 2 * R, 2 * R, 6, 11, 'v') + litRound(top)) +
+    circ(cx, cy, R - 7, ink(1.3, WOOD_DD)) + line(arc(cx, cy, R - 3.5, 150, 300), WOOD_LL, 2, 0.6) + circ(cx, cy, R, ink(5)) + // the moulded edge
+    candle(cx, cy) + tankard(cx - 42, cy - 24) + tankard(cx + 38, cy + 32) + plate(cx - 22, cy + 46) + plate(cx + 26, cy - 44);
+}
+
+function chair() {
+  const seat = rect(18, 22, 62, 60, 'rx="7"'), back = 'M13 15Q49 8 85 15V27Q49 21 13 27z';
+  // the back posts show their end grain
+  const post = (x) => circ(x, 21, 6.5, `fill="${WOOD_L}" stroke="${INK}" stroke-width="2.5"`) + circ(x, 21, 3.8, ink(0.9, WOOD_D)) + circ(x - 0.5, 20.5, 1.3, fill(WOOD_D));
+  return shadow(seat, 3.5) + defs(`<clipPath id="seat">${seat}</clipPath>`) +
+    g('clip-path="url(#seat)"', boards(18, 22, 62, 60, 3, 12, 'h') + litRound(seat)) + rect(18, 22, 62, 60, `rx="7" ${ink(4)}`) +
+    shadow(path(back) + circ(16, 21, 6.5) + circ(82, 21, 6.5), 5.5) + // the tall back throws its shadow on the seat
+    path(back, fill(WOOD_D)) + grain(13, 12, 72, 13, 5) + line('M13 15.5Q49 8.5 85 15.5', WOOD_LL, 1.6, 0.7) + path(back, ink(3.5)) + post(16) + post(82);
+}
+
+function bed() {
+  const head = rect(4, 4, 88, 16, 'rx="4"'), foot = rect(4, 180, 88, 12, 'rx="4"');
+  const post = (x, y, r) => circ(x, y, r, `fill="${WOOD}" stroke="${INK}" stroke-width="2.2"`) + circ(x - r * 0.3, y - r * 0.3, r * 0.4, fill(WOOD_LL));
+  return defs(lin('blk', [[0, CLOTH_L], [0.1, CLOTH], [0.85, CLOTH], [1, CLOTH_D]], [0, 0, 1, 0]), radial('pil', [[0, '#fbf7ee'], [0.6, LINEN], [1, CANVAS_D]], 0.4, 0.35, 0.8)) +
+    shadow(rect(6, 6, 84, 186, 'rx="4"'), 4) + board(6, 6, 84, 186, WOOD_D, 61) + // the frame, its side rails showing
+    rect(12, 20, 72, 160, `rx="6" fill="${CANVAS_L}" stroke="${mix(INK, CANVAS_D, 0.5)}" stroke-width="1.2"`) +
+    // the blanket hangs over the mattress sides; a band of sheet is turned down over its top
+    rect(10, 76, 76, 104, 'rx="5" fill="url(#blk)"') + rect(10, 158, 76, 7, fill(CLOTH_D)) + line('M10 156.5H86M10 166.5H86', GOLD, 1.2, 0.85) +
+    line('M27 92Q32 120 27 152M64 88Q58 116 66 148', CLOTH_D, 3, 0.35) + line('M30 94Q35 120 30 150M67 90Q61 116 69 146', CLOTH_L, 2, 0.3) + // soft folds
+    line('M44 118Q47 140 43 154', CLOTH_D, 2.4, 0.3) +
+    lit(rect(10, 76, 76, 104)) + rect(10, 76, 76, 104, `rx="5" ${ink(2)}`) +
+    shadow(rect(10, 69, 76, 12, 'rx="4"'), 1.2) + rect(10, 69, 76, 12, `rx="4" fill="${LINEN}" stroke="${mix(INK, CANVAS_D, 0.5)}" stroke-width="1.2"`) + line('M14 72H82', '#ffffff', 1.2, 0.5) +
+    shadow(rect(18, 26, 60, 34, 'rx="12"'), 1.8) + rect(18, 26, 60, 34, `rx="12" fill="url(#pil)" stroke="${mix(INK, CANVAS_D, 0.5)}" stroke-width="1.6"`) +
+    line('M26 43Q48 38 70 43M22 31q4 3 3 7M74 31q-4 3-3 7M22 55q4-3 3-7M74 55q-4-3-3-7', CANVAS_D, 1.2, 0.8) +
+    shadow(head, 3.5) + board(4, 4, 88, 16, WOOD, 62) + rect(4, 4, 88, 16, `rx="4" ${ink(3)}`) + post(10, 12, 6.5) + post(86, 12, 6.5) +
+    board(4, 180, 88, 12, WOOD, 63) + rect(4, 180, 88, 12, `rx="4" ${ink(3)}`) + post(10, 186, 5.5) + post(86, 186, 5.5) +
+    rect(6, 6, 84, 186, `rx="4" ${ink(4)}`);
+}
+
+const BINDINGS = [CLOTH, '#2c5a78', '#5c6b30', '#b08a2f', '#4a3f6b', CLOTH_D, '#6b4a2e'];
+// a row of books on a shelf: bindings of every colour, the page edges showing at the back, gilt bands on some spines
+function shelfBooks(x0, x1, yBack, yFront, seed) {
+  const R = rng(seed);
+  let x = x0, out = '';
+  while (x < x1 - 5) {
+    if (R() < 0.08 && x > x0 + 10) { x += 4 + R() * 4; continue; } // a gap
+    const w = Math.min(8 + R() * 7, x1 - x), d = (yFront - yBack) * (0.72 + R() * 0.28), y = yFront - d, c = BINDINGS[Math.floor(R() * BINDINGS.length)];
+    out += rect(x, y, w, d, fill(c)) + rect(x + 1.3, y + 1.3, w - 2.6, 3.4, fill(mix(CANVAS, CANVAS_L, R()))) +
+      (R() < 0.5 ? line(`M${r1(x + 1)} ${yFront - 5}h${r1(w - 2)}M${r1(x + 1)} ${yFront - 9}h${r1(w - 2)}`, GOLD, 1.1, 0.9) : '') +
+      line(`M${r1(x + 1)} ${r1(y + 5)}V${yFront}`, HOT, 1.2, 0.35) + line(`M${r1(x + w - 1)} ${r1(y + 5)}V${yFront}`, SHADOW, 1.2, 0.35) + rect(x, y, w, d, ink(1));
+    x += w;
+  }
+  return out;
+}
+
+function bookshelf() {
+  const x = 6, y = 16, w = 184, h = 66, X = x + w, Y = y + h, body = rect(x, y, w, h, 'rx="3"');
+  return shadow(body, 5) + rect(x, y, w, h, `rx="3" fill="${WOOD_DD}"`) +
+    shelfBooks(x + 8, 96, y + 8, Y - 5, 3) + shelfBooks(102, X - 8, y + 8, Y - 5, 8) + rect(x + 8, y + 8, w - 16, 4, `fill="${SHADOW}" opacity=".3"`) +
+    // the case: back board, ends, a middle divider and the front lip of the shelf
+    board(x, y, w, 8, WOOD_D, 71) + board(x, y + 8, 8, h - 8, WOOD, 72) + board(X - 8, y + 8, 8, h - 8, WOOD_D, 73) + board(96, y + 8, 6, h - 13, WOOD, 74) +
+    board(x + 8, Y - 5, w - 16, 5, WOOD_L, 75) + line(`M${x + 8} ${y + 8}V${Y}M${X - 8} ${y + 8}V${Y}M${x + 8} ${y + 8}H${X - 8}M96 ${y + 8}V${Y - 5}M102 ${y + 8}V${Y - 5}M${x + 8} ${Y - 5}H${X - 8}`, INK, 1.2, 0.8) +
+    lit(body) + rect(x, y, w, h, `rx="3" ${ink(4.5)}`);
+}
+
+function rug() {
+  const x = 12, y = 16, w = 176, h = 268, X = x + w, Y = y + h, cx = 100, cy = 150, INDIGO = '#2c5a78';
+  const lozenge = (px, py, sx, sy = sx) => `M${r1(px)} ${r1(py - sy)}L${r1(px + sx)} ${r1(py)}L${r1(px)} ${r1(py + sy)}L${r1(px - sx)} ${r1(py)}z`;
+  let fringe = '', band = '', field = '', star = '';
+  for (let fx = x + 4; fx <= X - 3; fx += 4.5) fringe += `M${r1(fx)} ${y - 9}V${y}M${r1(fx)} ${Y}V${Y + 9}`;
+  for (let px = x + 16; px <= X - 16; px += 12) band += lozenge(px, y + 8, 4) + lozenge(px, Y - 8, 4);
+  for (let py = y + 16; py <= Y - 16; py += 12) band += lozenge(x + 8, py, 4) + lozenge(X - 8, py, 4);
+  for (let j = 0, py = y + 32; py < Y - 26; j++, py += 16) for (let px = x + 30 + (j % 2) * 8; px < X - 26; px += 16) field += lozenge(px, py, 1.8);
+  for (let i = 0; i < 16; i++) star += `${i ? 'L' : 'M'}${P(polar(cx, cy, i % 2 ? 6 : 15, i * 22.5 - 90))}`;
+  const corner = (px, py, sx, sy) => path(`M${px} ${py}h${36 * sx}L${px} ${py + 36 * sy}z`, `fill="${INDIGO}" stroke="${GOLD}" stroke-width="1.5"`);
+  return line(fringe, LINEN, 2.4) + line(fringe, CANVAS_D, 0.8, 0.7) +
+    rect(x, y, w, h, `rx="3" fill="${CLOTH_D}"`) + path(band, fill(GOLD)) + // the border, then the field inside it
+    rect(x + 16, y + 16, w - 32, h - 32, `fill="${CLOTH}" stroke="${GOLD}" stroke-width="2.5"`) + rect(x + 20, y + 20, w - 40, h - 40, ink(1, GOLD_D)) +
+    path(field, `fill="${GOLD}" opacity=".4"`) +
+    corner(x + 20, y + 20, 1, 1) + corner(X - 20, y + 20, -1, 1) + corner(x + 20, Y - 20, 1, -1) + corner(X - 20, Y - 20, -1, -1) +
+    // the medallion: a lozenge in a lozenge, a star at its heart and pendants at its tips
+    path(lozenge(cx, cy - 98, 7, 9) + lozenge(cx, cy + 98, 7, 9), `fill="${GOLD}" stroke="${GOLD_D}" stroke-width="1"`) +
+    path(lozenge(cx, cy, 56, 88), `fill="${CLOTH_D}" stroke="${GOLD}" stroke-width="3"`) + path(lozenge(cx, cy, 40, 64), ink(1, GOLD_D)) +
+    path(lozenge(cx, cy, 30, 48), `fill="${INDIGO}" stroke="${GOLD}" stroke-width="2"`) + path(`${star}z`, `fill="${GOLD}" stroke="${GOLD_D}" stroke-width="1"`) +
+    circ(cx, cy, 3.5, fill(CLOTH_D)) + lit(rect(x, y, w, h)) + rect(x, y, w, h, `rx="3" ${ink(3, '#4a1a16')}`);
+}
+
 const svg = (w, h, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w * 100} ${h * 100}" stroke-linejoin="round" stroke-linecap="round"><defs>${LIGHT}</defs>${body}</svg>`;
 
 const ART = {
@@ -196,11 +328,11 @@ const ART = {
   chest: [1, 1, 'Chest', chest()],
   cart: [2, 1, 'Cart', `<rect x="58" y="3" width="18" height="94" rx="4" fill="${INK}"/><rect x="124" y="3" width="18" height="94" rx="4" fill="${INK}"/><rect x="26" y="14" width="146" height="72" rx="4" fill="${WOOD}" stroke="${INK}" stroke-width="5"/><path d="M26 38h146M26 62h146" stroke="${WOOD_D}" stroke-width="3"/><path d="M172 30h26M172 70h26" stroke="${WOOD_D}" stroke-width="7" stroke-linecap="round"/><path d="M196 30v40" stroke="${WOOD_D}" stroke-width="5"/>`],
   wagon: [3, 2, 'Covered wagon', `<rect x="40" y="4" width="34" height="22" rx="5" fill="${INK}"/><rect x="40" y="174" width="34" height="22" rx="5" fill="${INK}"/><rect x="200" y="4" width="34" height="22" rx="5" fill="${INK}"/><rect x="200" y="174" width="34" height="22" rx="5" fill="${INK}"/><rect x="18" y="22" width="238" height="156" rx="10" fill="${WOOD}" stroke="${INK}" stroke-width="5"/><rect x="30" y="30" width="214" height="140" rx="30" fill="${CANVAS}" stroke="${CANVAS_D}" stroke-width="4"/><path d="M72 30v140M114 30v140M156 30v140M198 30v140" stroke="${CANVAS_D}" stroke-width="5"/><path d="M256 80h40M256 120h40" stroke="${WOOD_D}" stroke-width="8" stroke-linecap="round"/>`],
-  table: [2, 1, 'Table', `<rect x="10" y="12" width="180" height="76" rx="6" fill="${WOOD_L}" stroke="${INK}" stroke-width="5"/><path d="M10 37h180M10 63h180" stroke="${WOOD_D}" stroke-width="2.5"/><circle cx="58" cy="50" r="7" fill="#d9ccb0" stroke="${INK}" stroke-width="2"/><rect x="128" y="40" width="22" height="18" rx="3" fill="${CLOTH}" opacity=".85"/>`],
-  roundtable: [2, 2, 'Round table', `<circle cx="100" cy="100" r="80" fill="${WOOD_L}" stroke="${INK}" stroke-width="6"/><circle cx="100" cy="100" r="62" fill="none" stroke="${WOOD_D}" stroke-width="2.5"/><path d="M100 20v160M20 100h160" stroke="${WOOD_D}" stroke-width="2"/><circle cx="100" cy="100" r="12" fill="#d9ccb0" stroke="${INK}" stroke-width="2"/>`],
-  chair: [1, 1, 'Chair', `<rect x="22" y="26" width="56" height="54" rx="6" fill="${WOOD}" stroke="${INK}" stroke-width="5"/><rect x="18" y="14" width="64" height="16" rx="4" fill="${WOOD_D}" stroke="${INK}" stroke-width="4"/><path d="M32 46h36M32 60h36" stroke="${WOOD_D}" stroke-width="2.5"/>`],
-  bed: [1, 2, 'Bed', `<rect x="8" y="8" width="84" height="184" rx="6" fill="${WOOD}" stroke="${INK}" stroke-width="5"/><rect x="18" y="18" width="64" height="34" rx="10" fill="#efe6d2" stroke="${CANVAS_D}" stroke-width="3"/><rect x="14" y="62" width="72" height="124" rx="6" fill="${CLOTH}" stroke="${INK}" stroke-width="3"/><path d="M14 90h72" stroke="#5e1f1b" stroke-width="4"/>`],
-  bookshelf: [2, 1, 'Bookshelf', `<rect x="6" y="20" width="188" height="60" rx="3" fill="${WOOD_D}" stroke="${INK}" stroke-width="5"/><g stroke="${INK}" stroke-width="1.5"><rect x="14" y="28" width="12" height="44" fill="${CLOTH}"/><rect x="28" y="28" width="10" height="44" fill="#2c5a78"/><rect x="40" y="30" width="14" height="42" fill="#5c6b30"/><rect x="56" y="28" width="9" height="44" fill="#b08a2f"/><rect x="67" y="31" width="13" height="41" fill="${CLOTH}"/><rect x="84" y="28" width="11" height="44" fill="#4a3f6b"/><rect x="97" y="29" width="15" height="43" fill="#2c5a78"/><rect x="114" y="28" width="10" height="44" fill="#5c6b30"/><rect x="126" y="31" width="12" height="41" fill="#b08a2f"/><rect x="140" y="28" width="14" height="44" fill="${CLOTH}"/><rect x="156" y="30" width="10" height="42" fill="#4a3f6b"/><rect x="168" y="28" width="16" height="44" fill="#2c5a78"/></g>`],
+  table: [2, 1, 'Table', table()],
+  roundtable: [2, 2, 'Round table', roundtable()],
+  chair: [1, 1, 'Chair', chair()],
+  bed: [1, 2, 'Bed', bed()],
+  bookshelf: [2, 1, 'Bookshelf', bookshelf()],
   door: [1, 1, 'Door', `<rect x="2" y="36" width="10" height="28" fill="${STONE_D}"/><rect x="88" y="36" width="10" height="28" fill="${STONE_D}"/><rect x="12" y="40" width="76" height="20" rx="2" fill="${WOOD}" stroke="${INK}" stroke-width="4"/><path d="M31 40v20M50 40v20M69 40v20" stroke="${WOOD_D}" stroke-width="2.5"/><circle cx="78" cy="50" r="4" fill="${IRON}"/>`],
   trapdoor: [1, 1, 'Trapdoor', `<rect x="14" y="14" width="72" height="72" rx="3" fill="${WOOD_D}" stroke="${INK}" stroke-width="5"/><path d="M14 38h72M14 62h72" stroke="${INK}" stroke-width="2.5"/><path d="M26 14v72M74 14v72" stroke="${IRON}" stroke-width="5"/><circle cx="50" cy="50" r="9" fill="none" stroke="${IRON}" stroke-width="4"/>`],
   ladder: [1, 1, 'Ladder', `<path d="M30 6v88M70 6v88" stroke="${WOOD_D}" stroke-width="9" stroke-linecap="round"/><path d="M30 18h40M30 38h40M30 58h40M30 78h40" stroke="${WOOD}" stroke-width="7"/><path d="M30 6v88M70 6v88" stroke="${INK}" stroke-width="2" fill="none"/>`],
@@ -218,7 +350,7 @@ const ART = {
   tree: [2, 2, 'Tree', `<circle cx="100" cy="100" r="86" fill="${LEAF_D}"/><circle cx="72" cy="78" r="44" fill="${LEAF}"/><circle cx="128" cy="84" r="46" fill="${LEAF}"/><circle cx="96" cy="130" r="48" fill="${LEAF}"/><circle cx="84" cy="70" r="20" fill="${LEAF_L}"/><circle cx="132" cy="76" r="16" fill="${LEAF_L}"/><circle cx="100" cy="100" r="86" fill="none" stroke="${INK}" stroke-width="5"/>`],
   bush: [1, 1, 'Bush', `<circle cx="36" cy="44" r="24" fill="${LEAF}" stroke="${INK}" stroke-width="4"/><circle cx="62" cy="40" r="22" fill="${LEAF}" stroke="${INK}" stroke-width="4"/><circle cx="52" cy="64" r="26" fill="${LEAF_D}" stroke="${INK}" stroke-width="4"/><circle cx="44" cy="40" r="8" fill="${LEAF_L}"/>`],
   tent: [2, 2, 'Tent', `<rect x="14" y="14" width="172" height="172" rx="6" fill="${CANVAS}" stroke="${INK}" stroke-width="5"/><path d="M14 14L100 100 186 14M14 186L100 100 186 186" stroke="${CANVAS_D}" stroke-width="4" fill="none"/><path d="M100 14v172" stroke="${WOOD_D}" stroke-width="7"/><path d="M14 14L100 100 14 186z" fill="${CANVAS_D}" opacity=".45"/>`],
-  rug: [2, 3, 'Rug', `<rect x="10" y="10" width="180" height="280" rx="4" fill="${CLOTH}" stroke="#4a1a16" stroke-width="5"/><rect x="26" y="26" width="148" height="248" fill="none" stroke="#c8a24a" stroke-width="4"/><path d="M100 70l50 80-50 80-50-80z" fill="#5e1f1b" stroke="#c8a24a" stroke-width="3"/><circle cx="100" cy="150" r="14" fill="#c8a24a"/>`],
+  rug: [2, 3, 'Rug', rug()],
   rowboat: [1, 3, 'Rowboat', `<path d="M50 6Q92 60 88 200Q86 270 50 294Q14 270 12 200Q8 60 50 6z" fill="${WOOD}" stroke="${INK}" stroke-width="5"/><path d="M50 18Q80 70 78 200Q76 258 50 280Q24 258 22 200Q20 70 50 18z" fill="${WOOD_D}"/><path d="M20 110h60M18 190h64" stroke="${WOOD_L}" stroke-width="12"/><path d="M12 150h-10M88 150h10" stroke="${WOOD_D}" stroke-width="6" stroke-linecap="round"/>`],
   anvil: [1, 1, 'Anvil', `<rect x="28" y="60" width="44" height="26" rx="3" fill="${WOOD_D}" stroke="${INK}" stroke-width="4"/><path d="M12 30h54q18 0 26 12-10 6-26 6H62v14H38V48H20q-8-8-8-18z" fill="${IRON}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>`],
 };
