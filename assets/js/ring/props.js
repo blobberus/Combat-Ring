@@ -708,6 +708,25 @@ function rowboat() {
     path(outer, ink(4.5));
 }
 
+/* ---------- the smithy ---------- */
+
+function anvil() {
+  // drawn side-on, like the statue: from straight above an anvil is a grey wedge that reads as nothing much
+  const body = 'M10 28H64C76 28 86 32 93 39C85 43 75 45 64 46H61C59 49 58 52 58 55L64 60V64H36V60L42 55C42 52 41 49 39 46H22C16 44 12 38 10 28z';
+  const block = rect(30, 62, 40, 30, 'rx="2"'), head = 'transform="translate(84 62) rotate(-18)"';
+  return defs(lin('iron', [[0, IRON_L], [0.3, IRON], [1, IRON_D]], [0, 0, 0, 1]), lin('blk', [[0, WOOD_L], [0.5, WOOD], [1, WOOD_DD]], [0, 0, 1, 0])) +
+    ell(52, 92, 36, 4, `fill="${SHADOW}" opacity=".25"`) + // its shadow on the floor
+    // the wooden block it stands on, bound with iron
+    rect(30, 62, 40, 30, 'rx="2" fill="url(#blk)"') + grain(32, 64, 36, 26, 4, WOOD_DD, 0.45) + rect(30, 68, 40, 4, fill(IRON)) + rect(30, 83, 40, 4, fill(IRON)) +
+    line('M30 68.8H70M30 83.8H70', IRON_L, 0.9, 0.7) + rect(30, 62, 40, 30, `rx="2" ${ink(3)}`) +
+    // a hammer leaning on the block
+    pole(78, 91, 86, 64, 3.5, WOOD_L) + g(head, rect(-8, -4, 16, 8, `rx="1.5" fill="url(#iron)" stroke="${INK}" stroke-width="1.6"`)) +
+    // the anvil: lit face, the horn and heel, a shadowed waist and feet
+    shadow(path(body), 2.5) + path(body, 'fill="url(#iron)"') + rect(11, 28.5, 53, 4.5, fill(IRON_L)) + line('M14 29.6H60', HOT, 1.2, 0.55) +
+    path('M61 46C59 49 58 52 58 55L64 60H36L42 55C42 52 41 49 39 46z', `fill="${IRON_D}" opacity=".5"`) + // the waist, in its own shade
+    rect(17, 29, 4, 2.5, fill(INK)) + rect(25, 29.2, 2.5, 2.2, fill(INK)) + path(body, ink(3.2)); // hardy and pritchel holes
+}
+
 const svg = (w, h, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w * 100} ${h * 100}" stroke-linejoin="round" stroke-linecap="round"><defs>${LIGHT}</defs>${body}</svg>`;
 
 const ART = {
@@ -741,7 +760,7 @@ const ART = {
   tent: [2, 2, 'Tent', tent()],
   rug: [2, 3, 'Rug', rug()],
   rowboat: [1, 3, 'Rowboat', rowboat()],
-  anvil: [1, 1, 'Anvil', `<rect x="28" y="60" width="44" height="26" rx="3" fill="${WOOD_D}" stroke="${INK}" stroke-width="4"/><path d="M12 30h54q18 0 26 12-10 6-26 6H62v14H38V48H20q-8-8-8-18z" fill="${IRON}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>`],
+  anvil: [1, 1, 'Anvil', anvil()],
 };
 
 export const PROPS = Object.entries(ART).map(([id, [w, h, name, body, light]]) => ({
