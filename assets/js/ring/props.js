@@ -111,6 +111,16 @@ function frame(x, y, w, h, f, seed, [t1, t2, t3, t4] = [WOOD, mix(WOOD, WOOD_D, 
     line(`M${x} ${y + f}H${x + f}M${X - f} ${y + f}H${X}M${x} ${Y - f}H${x + f}M${X - f} ${Y - f}H${X}`, INK, 1.3, 0.8) + rect(x + f, y + f, w - 2 * f, h - 2 * f, ink(1.5));
 }
 
+// a cut block seen from above: a flat top and four sloped edges, lit from the top left
+function block(x, y, w, h, b, tone, hi = STONE_LL, lo = STONE_DD) {
+  const X = x + w, Y = y + h;
+  return rect(x, y, w, h, fill(tone)) +
+    path(poly([[x, y], [X, y], [X - b, y + b], [x + b, y + b]]), fill(mix(tone, hi, 0.55))) +
+    path(poly([[x, y], [x + b, y + b], [x + b, Y - b], [x, Y]]), fill(mix(tone, hi, 0.3))) +
+    path(poly([[X, y], [X, Y], [X - b, Y - b], [X - b, y + b]]), fill(mix(tone, lo, 0.35))) +
+    path(poly([[x, Y], [X, Y], [X - b, Y - b], [x + b, Y - b]]), fill(mix(tone, lo, 0.6)));
+}
+
 /* ---------- containers ---------- */
 
 function crate() {
@@ -319,6 +329,47 @@ function rug() {
     circ(cx, cy, 3.5, fill(CLOTH_D)) + lit(rect(x, y, w, h)) + rect(x, y, w, h, `rx="3" ${ink(3, '#4a1a16')}`);
 }
 
+/* ---------- doors and passages ---------- */
+
+function door() {
+  // the cut ends of the wall either side, two stones each
+  const jamb = (x) => block(x, 31, 13, 19, 3, STONE) + block(x, 50, 13, 19, 3, mix(STONE, STONE_D, 0.3)) + rect(x, 31, 13, 38, ink(3));
+  const leaf = rect(15, 40, 70, 20);
+  return shadow(rect(2, 31, 13, 38) + rect(85, 31, 13, 38), 2.5) + jamb(2) + jamb(85) +
+    rect(15, 36.5, 70, 27, fill(mix(STONE_D, STONE, 0.35))) + line('M15 36.5H85M15 63.5H85', INK, 1.3, 0.6) + // the threshold either side of the door
+    shadow(leaf, 2) + boards(15, 40, 70, 20, 4, 8, 'v') + lit(leaf) + rect(15, 40, 70, 20, ink(3.5)) +
+    // strap hinges seen edge-on along both faces, the hinge pins, and a ring pull either side
+    rect(17, 38.2, 27, 2.6, `rx="1" fill="${IRON}" stroke="${INK}" stroke-width=".8"`) + rect(17, 59.2, 27, 2.6, `rx="1" fill="${IRON}" stroke="${INK}" stroke-width=".8"`) +
+    circ(16, 41.5, 3, `fill="${IRON}" stroke="${INK}" stroke-width="1.2"`) + circ(16, 58.5, 3, `fill="${IRON}" stroke="${INK}" stroke-width="1.2"`) +
+    path('M70 40a4 4 0 0 1 8 0', ink(4.2)) + path('M70 40a4 4 0 0 1 8 0', ink(2.2, IRON_L)) + path('M70 60a4 4 0 0 0 8 0', ink(4.2)) + path('M70 60a4 4 0 0 0 8 0', ink(2.2, IRON));
+}
+
+function trapdoor() {
+  const x = 7, y = 7, s = 84, f = 7, a = x + f, n = s - 2 * f, box = rect(x, y, s, s, 'rx="2"');
+  // a strap with a pointed end, riveted across the boards, and its hinge knuckle on the frame
+  const strap = (sy) => rect(x + 1, sy - 1, 9, 9, `rx="1.5" fill="${IRON_D}" stroke="${INK}" stroke-width="1.2"`) +
+    path(`M${a + 1} ${sy}H${a + n - 16}l7 3.5-7 3.5H${a + 1}z`, `fill="url(#strap)" stroke="${INK}" stroke-width="1.3"`) +
+    [a + 9, a + 24, a + 39, a + 52].map((rx) => rivet(rx, sy + 3.5, 1.5)).join('');
+  const rc = [a + n - 15, a + n / 2];
+  return defs(lin('strap', [[0, IRON_L], [0.4, IRON], [1, IRON_D]], [0, 0, 0, 1])) +
+    shadow(box, 1.2) + frame(x, y, s, s, f, 81, [WOOD_D, mix(WOOD_D, WOOD_DD, 0.4), WOOD_D, mix(WOOD_D, WOOD_DD, 0.3)]) +
+    rect(a, a, n, n, fill(SOOT)) + boards(a + 1.5, a + 1.5, n - 3, n - 3, 4, 82, 'v') + // the hatch sits in its frame with a dark gap round it
+    line(`M${a + 1.5} ${a + n - 1.5}V${a + 1.5}H${a + n - 1.5}`, SHADOW, 3, 0.35) + strap(a + 10) + strap(a + n - 17) +
+    rect(rc[0] - 2.5, rc[1] - 9.5, 5, 5, `fill="${IRON_D}" stroke="${INK}" stroke-width="1"`) + // the ring pull in its staple
+    circ(rc[0], rc[1], 6.5, ink(4.4)) + circ(rc[0], rc[1], 6.5, ink(2.4, IRON)) + line(arc(rc[0], rc[1], 6.5, 170, 280), IRON_L, 1.2) +
+    lit(box) + rect(x, y, s, s, `rx="2" ${ink(4)}`);
+}
+
+function ladder() {
+  const rails = [25, 65], rungs = [16, 35, 54, 73];
+  const geo = rails.map((rx) => rect(rx, 4, 10, 91, 'rx="5"')).join('') + rungs.map((ry) => rect(33, ry - 3, 34, 6, 'rx="3"')).join('');
+  return defs(lin('rail', [[0, WOOD_LL], [0.45, WOOD], [1, WOOD_DD]], [0, 0, 1, 0]), lin('rung', [[0, WOOD_LL], [0.5, WOOD_L], [1, WOOD_D]], [0, 0, 0, 1])) +
+    shadow(geo, 3.5) +
+    rungs.map((ry) => rect(33, ry - 3, 34, 6, `rx="3" fill="url(#rung)" stroke="${INK}" stroke-width="1.5"`)).join('') +
+    rails.map((rx, i) => rect(rx, 4, 10, 91, 'rx="5" fill="url(#rail)"') + grain(rx + 1.5, 7, 7, 85, 90 + i, WOOD_DD, 0.35) + rect(rx, 4, 10, 91, `rx="5" ${ink(2.6)}`) +
+      rungs.map((ry) => ell(rx + 5, ry, 2.2, 2.6, fill(WOOD_DD)) + ell(rx + 4.4, ry - 0.6, 0.9, 1.1, fill(WOOD_L))).join('')).join(''); // the rungs' wedged ends
+}
+
 const svg = (w, h, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w * 100} ${h * 100}" stroke-linejoin="round" stroke-linecap="round"><defs>${LIGHT}</defs>${body}</svg>`;
 
 const ART = {
@@ -333,9 +384,9 @@ const ART = {
   chair: [1, 1, 'Chair', chair()],
   bed: [1, 2, 'Bed', bed()],
   bookshelf: [2, 1, 'Bookshelf', bookshelf()],
-  door: [1, 1, 'Door', `<rect x="2" y="36" width="10" height="28" fill="${STONE_D}"/><rect x="88" y="36" width="10" height="28" fill="${STONE_D}"/><rect x="12" y="40" width="76" height="20" rx="2" fill="${WOOD}" stroke="${INK}" stroke-width="4"/><path d="M31 40v20M50 40v20M69 40v20" stroke="${WOOD_D}" stroke-width="2.5"/><circle cx="78" cy="50" r="4" fill="${IRON}"/>`],
-  trapdoor: [1, 1, 'Trapdoor', `<rect x="14" y="14" width="72" height="72" rx="3" fill="${WOOD_D}" stroke="${INK}" stroke-width="5"/><path d="M14 38h72M14 62h72" stroke="${INK}" stroke-width="2.5"/><path d="M26 14v72M74 14v72" stroke="${IRON}" stroke-width="5"/><circle cx="50" cy="50" r="9" fill="none" stroke="${IRON}" stroke-width="4"/>`],
-  ladder: [1, 1, 'Ladder', `<path d="M30 6v88M70 6v88" stroke="${WOOD_D}" stroke-width="9" stroke-linecap="round"/><path d="M30 18h40M30 38h40M30 58h40M30 78h40" stroke="${WOOD}" stroke-width="7"/><path d="M30 6v88M70 6v88" stroke="${INK}" stroke-width="2" fill="none"/>`],
+  door: [1, 1, 'Door', door()],
+  trapdoor: [1, 1, 'Trapdoor', trapdoor()],
+  ladder: [1, 1, 'Ladder', ladder()],
   boulder: [1, 1, 'Boulder', `<path d="M18 58L12 38 28 18 54 12 78 22 90 46 84 72 62 88 34 86z" fill="${STONE}" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/><path d="M30 30l18 6 8 18M60 26l10 16M40 64l18 8" stroke="${STONE_D}" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M30 24l20-6" stroke="${STONE_L}" stroke-width="4" stroke-linecap="round"/>`],
   rubble: [1, 1, 'Rubble', `<g stroke="${INK}" stroke-width="3" stroke-linejoin="round"><path d="M14 30l14-12 16 8-4 16-18 2z" fill="${STONE}"/><path d="M52 18l20 2 6 16-14 8-12-8z" fill="${STONE_L}"/><path d="M24 62l18-4 10 14-10 14-18-6z" fill="${STONE_D}"/><path d="M60 54l18-2 10 16-10 16-16-6z" fill="${STONE}"/><path d="M46 44l8-2 4 8-8 4z" fill="${STONE_L}"/></g>`],
   pillar: [1, 1, 'Pillar', `<rect x="10" y="10" width="80" height="80" rx="4" fill="${STONE_D}" stroke="${INK}" stroke-width="4"/><circle cx="50" cy="50" r="32" fill="${STONE_L}" stroke="${INK}" stroke-width="4"/><circle cx="50" cy="50" r="22" fill="none" stroke="${STONE}" stroke-width="4" stroke-dasharray="6 5"/>`],
