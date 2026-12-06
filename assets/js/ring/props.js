@@ -425,13 +425,17 @@ function pillar() {
 }
 
 function wall() {
-  // three courses of stones, joints staggered; each stone bevelled (no wash over the whole cell, so walls tile cleanly)
-  const R = rng(31), courses = [[0, 33, [0, 38, 74, 100]], [33, 34, [0, 20, 60, 100]], [67, 33, [0, 42, 82, 100]]];
+  // three courses of bevelled stones, joints staggered. Tiles in any direction: no outline (the mortar at the edges is
+  // as wide as the joints inside) and one stone per course runs over the cell's side, drawn again on the far side, so a
+  // run of walls never shows a straight joint at each cell edge
+  const R = rng(31), courses = [[0, 33, [14, 52, 86]], [33, 34, [6, 32, 72]], [67, 33, [22, 60, 94]]];
   let stones = '';
-  for (const [y, h, xs] of courses) for (let i = 0; i < xs.length - 1; i++) {
-    stones += block(xs[i] + 1.4, y + 1.4, xs[i + 1] - xs[i] - 2.8, h - 2.8, 4.5, mix(STONE, R() < 0.5 ? STONE_L : STONE_D, R() * 0.55));
+  for (const [y, h, xs] of courses) for (let i = 0; i < xs.length; i++) {
+    const x0 = xs[i], x1 = i < xs.length - 1 ? xs[i + 1] : xs[0] + 100;
+    const tone = mix(STONE, R() < 0.5 ? STONE_L : STONE_D, R() * 0.55);
+    for (const dx of x1 > 100 ? [0, -100] : [0]) stones += block(x0 + dx + 1.4, y + 1.4, x1 - x0 - 2.8, h - 2.8, 4.5, tone);
   }
-  return rect(0, 0, 100, 100, fill(STONE_DD)) + stones + line('M50 9l3 7-2 6M13 45l6 3M70 79l5-4 4 6M89 40l-4 8', mix(INK, STONE, 0.35), 1.2, 0.8) + rect(1.5, 1.5, 97, 97, ink(3));
+  return rect(0, 0, 100, 100, fill(STONE_DD)) + stones + line('M40 9l3 7-2 6M15 45l6 3M70 79l5-4 4 6M89 40l-4 8', mix(INK, STONE, 0.35), 1.2, 0.8);
 }
 
 function statue() {
