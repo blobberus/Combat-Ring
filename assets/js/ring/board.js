@@ -489,7 +489,7 @@ export function createBoard(root, { onTool, onHover, onViewChange, insets } = {}
       if (!el.classList.contains('is-dragging')) el.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(${t.rot || 0}deg)`;
       el.style.width = `${w}px`;
       el.style.height = `${hh}px`;
-      el.className = ['rg-tok', `k-${t.kind}`, t.disp && `d-${t.disp}`, t.hidden && 'is-hidden', t.selected && 'is-selected', t.turn && 'is-turn',
+      el.className = ['rg-tok', `k-${t.kind}`, t.kind === 'prop' && t.data?.prop && `p-${t.data.prop}`, t.disp && `d-${t.disp}`, t.hidden && 'is-hidden', t.selected && 'is-selected', t.turn && 'is-turn',
         t.canDrag && 'can-drag', t.mine && 'is-mine', names === 'always' && 'show-name', names === 'never' && 'no-name', t.fogged && 'is-fogged',
         el.classList.contains('is-dragging') && 'is-dragging', ((!t.img && !(t.imgs || []).length) || el.firstChild.dataset.failed) && 'no-art', t.missing && 'is-missing',
         t.flip && 'is-flipped', t.highlight && 'is-highlit'].filter(Boolean).join(' ');

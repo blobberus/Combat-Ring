@@ -119,6 +119,11 @@
 .rg-tok.k-creature.no-art .rg-tok-initials { background: var(--pin-umber); }
 .rg-tok.k-prop.no-art .rg-tok-initials { border-radius: var(--radius-sm); background: var(--pin-umber); }
 .rg-tok.k-prop .rg-tok-art { object-fit: fill; filter: drop-shadow(0 calc(2px * var(--inv)) calc(2px * var(--inv)) rgb(0 0 0 / 0.35)); }
+/* half a screen pixel over each side: at a fractional zoom the edge pixels of two props side by side (a run of walls)
+   are each part-transparent, and the grid would show through as a hairline between them */
+.rg-tok.k-prop .rg-tok-art { width: calc(100% + 1px * var(--inv)); height: calc(100% + 1px * var(--inv)); margin: calc(-0.5px * var(--inv)); }
+/* walls come in runs: a hard ledge shadow straight down (a blur would spill onto the next wall as a dark joint) */
+.rg-tok.k-prop.p-wall .rg-tok-art { filter: drop-shadow(0 calc(2px * var(--inv)) 0 rgb(0 0 0 / 0.3)); }
 .rg-tok.k-prop .rg-tok-ring { display: none; }
 
 .rg-tok.is-selected .rg-tok-ring, .rg-tok.k-prop.is-selected .rg-tok-ring {
